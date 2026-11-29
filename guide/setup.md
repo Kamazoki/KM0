@@ -92,7 +92,7 @@ Click **Save to display**. Done: you can close the page.
 
   <img src="img/card.png" width="170" alt="New activity card">
 
-- **Night mode**: from 21:00 to 06:00 the screen turns red and dims (Off / Dim / Red in the setup page). The KEY button switches by hand until the next 21:00 or 06:00.
+- **Night mode**: from sunset to sunrise (taken from the weather forecast for your location) the screen turns red and dims (Off / Dim / Red in the setup page). Until the first forecast arrives it uses 21:00 to 06:00. The KEY button switches by hand until the next sunset or sunrise.
 
   <img src="img/night.png" width="170" alt="Night mode">
 

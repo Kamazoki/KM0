@@ -427,7 +427,7 @@ static void doSync() {
     for (int i = 0; i < 40 && WiFi.status() != WL_CONNECTED; i++) vTaskDelay(pdMS_TO_TICKS(250));
     if (WiFi.status() != WL_CONNECTED) return setState(SYNC_OFFLINE, "offline");
   }
-  for (int i = 0; i < 40 && !timeValid(); i++) vTaskDelay(pdMS_TO_TICKS(250));
+  for (int i = 0; i < 120 && !timeValid(); i++) vTaskDelay(pdMS_TO_TICKS(250));  // up to 30 s
   if (!timeValid()) return setState(SYNC_OFFLINE, "no time");
 
   xSemaphoreTake(netMutex, portMAX_DELAY);
@@ -575,6 +575,7 @@ static void syncLoop(void*) {
     doSync();
     uint32_t waitMs = (uint32_t)cfg.refreshMin * 60000UL;
     if (syncState == SYNC_OFFLINE || syncState == SYNC_ERROR) waitMs = 60000;
+    if (syncState == SYNC_OFFLINE && syncMessage == "no time") waitMs = 15000;  // the clock usually lands within seconds
     if (syncState == SYNC_RATE) waitMs = 16 * 60000UL;
     ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(waitMs));
   }

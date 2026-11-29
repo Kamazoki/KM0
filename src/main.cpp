@@ -77,7 +77,18 @@ static bool connectWifi(const String& ssid, const String& pass, uint32_t timeout
   return WiFi.status() == WL_CONNECTED;
 }
 
-// KEY toggles night/day by hand; the override lasts until the schedule next flips (21:00 / 06:00)
+// Night = between today's sunset and sunrise (from the weather forecast); 21:00-06:00 until a forecast arrives.
+static bool isNightTime(const struct tm& lt) {
+  int rise = -1, set = -1;
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  if (weather.valid) rise = weather.sunrise, set = weather.sunset;
+  xSemaphoreGive(dataMutex);
+  int m = lt.tm_hour * 60 + lt.tm_min;
+  if (rise >= 0 && set > rise) return m >= set || m < rise;
+  return lt.tm_hour >= 21 || lt.tm_hour < 6;
+}
+
+// KEY toggles night/day by hand; the override lasts until the schedule next flips (sunset / sunrise)
 static int8_t nightOverride = -1;  // -1 none, 0 forced day, 1 forced night (red)
 static bool overrideSched = false;
 static bool nightNow = false;
@@ -86,7 +97,7 @@ static void applyNightDim() {
   struct tm lt;
   if (!timeValid()) return;
   localNaiveNow(&lt);
-  bool sched = cfg.night && (lt.tm_hour >= 21 || lt.tm_hour < 6);
+  bool sched = cfg.night && isNightTime(lt);
   if (nightOverride >= 0 && sched != overrideSched) nightOverride = -1;  // schedule boundary passed: back to auto
   bool night = nightOverride >= 0 ? nightOverride == 1 : sched;
   bool red = nightOverride == 1 || (night && cfg.night == 2);
@@ -108,10 +119,14 @@ static void applyNightDim() {
 static void toggleNight() {
   struct tm lt;
   localNaiveNow(&lt);
-  overrideSched = cfg.night && (lt.tm_hour >= 21 || lt.tm_hour < 6);
+  overrideSched = cfg.night && isNightTime(lt);
   nightOverride = nightNow ? 0 : 1;
   applyNightDim();
 }
+
+// Internet time: (re)started whenever Wi-Fi gets an address, so the first request isn't lost
+// while the network is still coming up (it otherwise waits a long retry before asking again).
+static void startClock() { configTzTime(cfg.tz.c_str(), "pool.ntp.org", "time.google.com", "time.cloudflare.com"); }
 
 static void sendInfo() {
   JsonDocument out;
@@ -287,7 +302,7 @@ static void handleCommand(const String& line) {
     JsonObjectConst s = in["settings"].is<JsonObjectConst>() ? in["settings"].as<JsonObjectConst>() : in.as<JsonObjectConst>();
     configApplySettings(s);
     configSave();
-    configTzTime(cfg.tz.c_str(), "pool.ntp.org", "time.google.com");
+    startClock();
     displayApplySettings();
     applyNightDim();
     if (s["pages"].is<JsonArrayConst>() || page >= (int)cfg.pages.size()) page = 0;
@@ -438,6 +453,7 @@ void setup() {
 
   WiFi.mode(WIFI_STA);
   WiFi.setAutoReconnect(true);
+  WiFi.onEvent([](WiFiEvent_t, WiFiEventInfo_t) { startClock(); }, ARDUINO_EVENT_WIFI_STA_GOT_IP);
   uint8_t mac[6];
   WiFi.macAddress(mac);
   char name[24];
@@ -450,7 +466,7 @@ void setup() {
   powerCacheInit();
   bleBegin(devName);
   openBleWindow();
-  configTzTime(cfg.tz.c_str(), "pool.ntp.org", "time.google.com");
+  startClock();
 
   if (cfg.hasWifi()) WiFi.begin(cfg.ssid.c_str(), cfg.pass.c_str());
   if (configured()) syncStart();

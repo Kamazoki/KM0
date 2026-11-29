@@ -36,7 +36,7 @@ struct Config {
   bool miles = false;
   bool flip = false;
   bool light = false;  // light (Braun) theme
-  uint8_t night = 2;  // 21:00-06:00: 0 off, 1 dim, 2 dim + red skin
+  uint8_t night = 2;  // sunset to sunrise: 0 off, 1 dim, 2 dim + red skin
   uint8_t nightBrightness = 140;  // backlight during night hours
   uint32_t yearGoal = 0;          // yearly distance goal in display units (km or mi); 0 = none
   uint8_t brightness = 180;
