@@ -1,0 +1,777 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KM0 Setup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#ededed; --card:#fff; --field:#f5f5f5; --ink:#111; --dim:#707072; --faint:#cacacb; --line:#e5e5e5;
+  --accent:#f25c19; --accent-hover:#d94d0e; --accent-soft:rgba(242,92,25,.12); --ok:#007d48; --err:#d30005;
+  --radius:24px;
+  font-family: Inter, "Helvetica Neue", Helvetica, Arial, sans-serif;
+  color-scheme: light;
+}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+/* dashboard: full width, tiles on a 12-column grid, preview pinned on the right */
+.wrap{padding:16px;display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:16px;align-items:start;min-height:100vh}
+main{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));gap:16px;min-width:0;align-items:stretch}
+main > *{grid-column:span 12}
+@media (min-width:1280px){
+  #s-connect{grid-column:span 5} #s-wifi{grid-column:span 7}
+  #s-pages{grid-column:span 6} #s-display{grid-column:span 6}
+  #s-strava{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);column-gap:40px;align-content:start}
+  #s-strava > *{grid-column:2} #s-strava > h2,#s-strava > .lead{grid-column:1 / -1}
+  #s-strava > ol{grid-column:1;grid-row:3 / span 8;margin:0}
+}
+@media (min-width:1800px){
+  .wrap{grid-template-columns:minmax(0,1fr) 380px}
+  header{grid-column:span 8!important} #s-connect{grid-column:span 4}
+  #s-wifi{grid-column:span 5} #s-strava{grid-column:span 7}
+  #s-pages{grid-column:span 5} #s-display{grid-column:span 7}
+}
+@media (max-width:960px){.wrap{grid-template-columns:minmax(0,1fr);padding:10px;gap:10px}main{gap:10px}.aside{position:static!important}}
+
+/* hero header */
+header{background:var(--ink);color:#fff;border-radius:var(--radius);padding:36px 40px;position:relative;overflow:hidden;display:flex;flex-direction:column;justify-content:space-between;min-height:260px}
+@media (max-width:520px){header{padding:32px 24px 28px}}
+.brand{margin-bottom:40px;font-size:26px;line-height:1.2;letter-spacing:-.03em}
+.wordmark{font-weight:800}
+.wordmark span{color:var(--accent)}
+.tagline{font-weight:400}
+header h1{font-weight:800;font-size:clamp(40px,5vw,76px);line-height:.92;letter-spacing:-.045em;text-transform:uppercase;margin:0}
+header p{color:#c7c7c9;margin:18px 0 0;font-size:17px;max-width:38ch}
+header .note{background:rgba(255,255,255,.08);color:#fff}
+.label{font-size:12px;font-weight:600;letter-spacing:.02em;color:var(--dim)}
+
+/* step blocks */
+section{background:var(--card);border-radius:var(--radius);padding:32px 36px;transition:opacity .2s;min-width:0}
+@media (max-width:520px){section{padding:28px 22px}}
+section h2{display:flex;gap:14px;align-items:center;font-size:28px;font-weight:800;letter-spacing:-.035em;line-height:1.1;margin:0 0 8px}
+section h2 .n{display:inline-grid;place-items:center;min-width:44px;height:30px;padding:0 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:700;letter-spacing:0;font-variant-numeric:tabular-nums;flex:none}
+section.locked h2{color:#9e9ea0}
+section.locked h2 .n{background:var(--line);color:var(--dim)}
+section .lead{color:var(--dim);margin:0 0 24px;max-width:56ch}
+section.locked > *:not(h2):not(.lead){opacity:.35;pointer-events:none}
+
+/* pill buttons, flat */
+button{font:inherit;font-weight:600;font-size:15px;border-radius:999px;border:1.5px solid var(--faint);background:transparent;color:var(--ink);padding:11px 24px;cursor:pointer;transition:background .15s,border-color .15s,color .15s,opacity .15s}
+button:hover{border-color:var(--ink)}
+button:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+button.primary{background:var(--accent);border-color:var(--accent);color:#fff}
+button.primary:hover{background:var(--accent-hover);border-color:var(--accent-hover)}
+button.quiet{border-color:var(--faint);color:var(--ink)}
+button:disabled,button:disabled:hover{opacity:.35;cursor:default;border-color:var(--faint)}
+button.primary:disabled{background:var(--accent);border-color:var(--accent)}
+button.small{padding:8px 18px;font-size:14px}
+.row{display:flex;gap:10px;flex-wrap:wrap;align-items:center}
+
+/* fields */
+input[type=text],input[type=password],input[type=number],select{font:inherit;font-size:16px;color:var(--ink);background:#fff;border:1.5px solid var(--faint);border-radius:12px;padding:13px 16px;width:100%;min-width:0;transition:border-color .15s}
+input::placeholder{color:#9e9ea0}
+input:hover,select:hover{border-color:var(--dim)}
+input:focus,select:focus{outline:none;border-color:var(--ink)}
+select{appearance:none;padding-right:40px;cursor:pointer;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='7' viewBox='0 0 12 7'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%23111' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 16px center}
+select:disabled{opacity:.45;cursor:default}
+.field{display:grid;gap:8px;margin-bottom:18px}
+.field > .label{color:var(--ink)}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:520px){.grid2{grid-template-columns:1fr;gap:0}}
+
+/* status + messages */
+.status{display:inline-flex;align-items:center;gap:8px;font-size:14px;font-weight:500;color:var(--dim)}
+.dot{width:9px;height:9px;border-radius:50%;background:var(--faint);flex:none}
+.dot.on{background:var(--ok)} .dot.busy{background:var(--accent);animation:pulse 1s infinite} .dot.err{background:var(--err)}
+@keyframes pulse{50%{opacity:.3}}
+.msg{font-size:14px;font-weight:500;margin-top:14px;min-height:20px;color:var(--dim)}
+.msg:empty{margin-top:0;min-height:0}
+.msg.ok{color:var(--ok)} .msg.err{color:var(--err)}
+.note{font-size:14px;background:var(--field);border-radius:12px;padding:14px 18px;margin:20px 0 0}
+.log{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:12px;color:var(--dim);background:var(--field);border-radius:12px;padding:12px 16px;margin-top:16px;max-height:120px;overflow:auto;white-space:pre-wrap}
+.log:empty{display:none}
+
+/* lists (networks, places) */
+.nets{display:grid;gap:8px;margin:18px 0}
+.nets label{display:flex;justify-content:space-between;align-items:center;padding:13px 16px;border:1.5px solid var(--line);border-radius:12px;cursor:pointer;gap:12px;font-weight:500;transition:border-color .15s}
+.nets label:hover{border-color:var(--dim)}
+.nets label:has(input:checked){border-color:var(--ink)}
+.nets input{accent-color:var(--accent);margin:0 12px 0 0}
+.nets .sig{font-size:13px;font-weight:400;color:var(--dim);font-variant-numeric:tabular-nums;white-space:nowrap}
+
+/* strava steps */
+ol.steps{list-style:none;counter-reset:s;padding:0;margin:0 0 28px;display:grid;gap:8px}
+ol.steps li{counter-increment:s;position:relative;padding:16px 20px 16px 62px;background:var(--field);border-radius:16px}
+ol.steps li::before{content:counter(s);position:absolute;left:18px;top:15px;width:28px;height:28px;border-radius:50%;background:var(--ink);color:#fff;display:grid;place-items:center;font-size:13px;font-weight:700}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:13px;background:#fff;padding:2px 7px;border-radius:6px}
+a{color:var(--ink);font-weight:600;text-decoration:underline;text-decoration-thickness:1.5px;text-underline-offset:3px}
+a:hover{color:var(--accent)}
+
+/* pages editor */
+.pages{display:grid;gap:8px;margin-bottom:16px}
+.page{display:grid;grid-template-columns:34px 1fr 1fr auto;gap:10px;align-items:center;padding:8px 8px 8px 10px;border-radius:16px;background:var(--field)}
+#s-pages{container-type:inline-size}
+@container (max-width:600px){.page{grid-template-columns:30px 1fr auto;row-gap:4px}.page select[data-k=sport]{grid-column:2;grid-row:2}.page .ctl{grid-column:3;grid-row:1 / span 2}}
+.page .i{font-size:14px;font-weight:800;color:var(--ink);font-variant-numeric:tabular-nums;text-align:center}
+.page select{padding:10px 36px 10px 14px;font-size:15px;border-color:transparent;font-weight:500}
+.page select:hover{border-color:var(--faint)}
+.page .ctl{display:flex;gap:2px}
+.icon,.icon:hover{border:0;background:transparent;width:34px;height:34px;padding:0;color:var(--dim);font-size:16px;line-height:1;display:grid;place-items:center}
+.icon:hover{background:#fff;color:var(--ink)}
+.chips{display:flex;flex-wrap:wrap;gap:8px}
+.chip{border:1.5px solid var(--line);color:var(--ink);min-width:64px;text-align:center;padding:10px 14px;border-radius:12px;font-size:15px;font-weight:500;cursor:pointer;user-select:none;font-variant-numeric:tabular-nums;transition:border-color .15s}
+.chip:hover{border-color:var(--dim)}
+.chip.on{border-color:var(--ink);box-shadow:inset 0 0 0 .5px var(--ink)}
+
+/* settings rows */
+.seg{display:inline-flex;background:var(--field);border-radius:999px;padding:4px;gap:2px}
+.seg button{border:0;padding:7px 16px;font-size:14px;color:var(--dim)}
+.seg button:hover{color:var(--ink)}
+.seg button.on{background:var(--ink);color:#fff}
+.toggle{display:flex;justify-content:space-between;align-items:center;gap:16px;padding:16px 0;border-top:1px solid var(--line);font-weight:500}
+.toggle:first-child{border-top:0;padding-top:4px}
+.toggle input[type=number]{text-align:center;padding:9px 10px}
+input[type=checkbox].sw{appearance:none;width:48px;height:28px;border-radius:999px;background:var(--faint);position:relative;cursor:pointer;transition:background .2s;flex:none;margin:0}
+input[type=checkbox].sw::after{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;transition:left .2s}
+input[type=checkbox].sw:checked{background:var(--accent)}
+input[type=checkbox].sw:checked::after{left:23px}
+input[type=range]{-webkit-appearance:none;appearance:none;background:transparent;width:200px;max-width:50%;height:24px;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:20px;height:20px;border-radius:50%;background:var(--ink);margin-top:-8px}
+input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:var(--line)}
+input[type=range]::-moz-range-progress{height:4px;border-radius:2px;background:var(--accent)}
+input[type=range]::-moz-range-thumb{width:20px;height:20px;border:0;border-radius:50%;background:var(--ink)}
+.danger{color:var(--err)}
+.danger:hover{border-color:var(--err)}
+footer{color:var(--dim);font-size:13px;font-weight:500;padding:16px 8px 0}
+
+/* device preview */
+.aside{position:sticky;top:16px;background:var(--card);border-radius:var(--radius);padding:24px 24px 26px}
+.aside-head{display:flex;justify-content:space-between;align-items:center;margin-bottom:22px}
+.aside-head .label{font-size:20px;font-weight:800;letter-spacing:-.03em;color:var(--ink)}
+.device{width:fit-content;margin:0 auto;padding:12px 9px 28px;border-radius:20px;background:#111;position:relative}
+.device::after{content:"";position:absolute;left:50%;bottom:10px;width:28px;height:5px;margin-left:-14px;border-radius:3px;background:#2b2b2b}
+.screen{width:170px;height:320px;margin:0 auto;position:relative;overflow:hidden;border-radius:3px;
+  --sbg:#000;--sfg:#f2f2f0;--sdim:#8a8a88;--sfaint:#303030;--sacc:#ff641e;background:var(--sbg);transform-origin:top center}
+.screen.light{--sbg:#e9e7e2;--sfg:#1c1c1c;--sdim:#7c7a75;--sfaint:#c8c5be;--sacc:#e5540f}
+.track{display:flex;height:100%;transition:transform .32s cubic-bezier(.2,.7,.2,1)}
+.scr{flex:none;width:170px;height:320px;position:relative;color:var(--sfg);font-family:Inter,system-ui,sans-serif}
+.scr .a{position:absolute;left:14px;right:14px;white-space:nowrap}
+.scr .lab{font-size:10px;font-weight:500;letter-spacing:.17em}
+.scr .sub{font-size:9px;letter-spacing:.09em;color:var(--sdim)}
+.scr .tag{position:absolute;right:14px;font-size:10px;font-weight:500;letter-spacing:.17em;color:var(--sdim)}
+.scr .rule{position:absolute;left:14px;right:14px;height:1px;background:var(--sfaint)}
+.scr .bar{position:absolute;left:14px;height:3px;background:var(--sacc)}
+.scr .hero{font-weight:300;font-size:60px;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums;left:12px}
+.scr .u{font-size:10px;font-weight:500;letter-spacing:.17em;color:var(--sdim)}
+.scr .v{font-size:23px;font-variant-numeric:tabular-nums}
+.scr .v small{font-size:13px;color:var(--sdim)}
+.scr .m{font-size:18px;font-variant-numeric:tabular-nums}
+.scr .prow{position:absolute;left:14px;right:14px;display:flex;justify-content:space-between;align-items:baseline}
+.scr.dark{background:#000}
+.dots[hidden]{display:none}
+.screen.night .track{filter:grayscale(1) contrast(1.15) brightness(.95)}
+.screen.night::after{content:"";position:absolute;inset:0;background:#ff1e0a;mix-blend-mode:multiply;pointer-events:none}
+.arcade{position:absolute;inset:0;overflow:hidden;font-family:ui-monospace,Menlo,monospace}
+.arcade .road{position:absolute;inset:0;
+  background:
+    repeating-linear-gradient(to bottom,#f2f2f0 0 12px,transparent 12px 24px) 12px 0/3px 100% no-repeat,
+    repeating-linear-gradient(to bottom,#f2f2f0 0 12px,transparent 12px 24px) 155px 0/3px 100% no-repeat,
+    repeating-linear-gradient(to bottom,#555 0 18px,transparent 18px 36px) 84px 0/3px 100% no-repeat;
+  animation:road .4s linear infinite}
+@keyframes road{from{background-position-y:0,0,0}to{background-position-y:24px,24px,36px}}
+.arcade .rider{position:absolute;left:63px;animation:ride 6s linear infinite}
+@keyframes ride{from{top:330px;transform:translateX(0)}25%{transform:translateX(14px)}75%{transform:translateX(-14px)}to{top:-100px;transform:translateX(0)}}
+.arcade .hud{position:absolute;top:0;padding-top:10px;height:44px;width:70px;background:#000;color:#ff641e;font-size:11px;font-weight:700;letter-spacing:.08em;line-height:14px;z-index:1}
+.arcade .hud:first-of-type{left:0;padding-left:14px}
+.arcade .hud b{display:block;color:#f2f2f0;font-size:13px}
+.dots{position:absolute;bottom:13px;left:0;right:0;display:flex;justify-content:center;gap:5px}
+.dots i{width:2px;height:2px;border-radius:50%;background:var(--sdim);margin-top:1px}
+.dots i.on{width:4px;height:4px;background:var(--sacc);margin-top:0}
+.cap{text-align:center;font-size:13px;color:var(--dim);margin-top:18px}
+.btns{display:flex;gap:8px}
+.btns button{width:38px;height:38px;padding:0;font-size:18px;display:grid;place-items:center;background:var(--field);border-color:var(--field)}
+.btns button:hover{background:var(--line);border-color:var(--line)}
+</style>
+</head>
+<body>
+<div class="wrap">
+<main>
+  <header>
+    <div class="brand"><span class="wordmark">KM<span>0</span></span><span class="tagline">&nbsp;| Chaque sortie commence au&nbsp;km&nbsp;0.</span></div>
+    <h1>Set up your display</h1>
+    <p>Power the display, keep it close, and open this page in Chrome or Edge.</p>
+    <div class="note" id="bt-support" hidden>This browser has no Web Bluetooth. Use Chrome or Edge on a Mac, Windows PC or Android phone (on iPhone, use the Bluefy app).</div>
+  </header>
+
+  <section id="s-connect">
+    <h2><span class="n">01</span>Connect</h2>
+    <p class="lead">The display advertises over Bluetooth for 10 minutes after power-on. Hold the <b>BOOT</b> button for 2 seconds to reopen the window.</p>
+    <div class="row">
+      <button class="primary" id="btn-connect">Connect display</button>
+      <span class="status"><span class="dot" id="conn-dot"></span><span id="conn-text">Not connected</span></span>
+    </div>
+    <div class="log" id="log"></div>
+  </section>
+
+  <section id="s-wifi" class="locked">
+    <h2><span class="n">02</span>Wi-Fi</h2>
+    <p class="lead">Choose the 2.4 GHz network the display should use.</p>
+    <div class="row">
+      <button id="btn-scan">Scan networks</button>
+      <span class="status"><span class="dot" id="wifi-dot"></span><span id="wifi-text">—</span></span>
+    </div>
+    <div class="nets" id="nets" hidden></div>
+    <div class="grid2" style="margin-top:14px">
+      <div class="field"><span class="label">Network</span><input type="text" id="ssid" placeholder="Network name" autocomplete="off"></div>
+      <div class="field"><span class="label">Password</span><input type="password" id="pass" placeholder="Password" autocomplete="off"></div>
+    </div>
+    <button class="primary" id="btn-wifi">Join network</button>
+    <div class="msg" id="wifi-msg"></div>
+  </section>
+
+  <section id="s-strava" class="locked">
+    <h2><span class="n">03</span>Strava</h2>
+    <p class="lead">Every person uses their own free Strava API app. It takes two minutes, once.</p>
+    <ol class="steps">
+      <li>Open <a href="https://www.strava.com/settings/api" target="_blank" rel="noopener">strava.com/settings/api</a> and create an app. Name it anything (KM0 works), set the website to <code>http://localhost</code> and the <b>Authorization Callback Domain</b> to <code>localhost</code>. If Strava asks for an icon, upload <code>km0-app-icon.png</code> (it sits next to this page).</li>
+      <li>Copy the <b>Client ID</b> and <b>Client Secret</b> below.</li>
+      <li>Click <b>Authorize</b>. On Strava, keep every box ticked and approve.</li>
+      <li>You land on a page saying <b>"This site can't be reached"</b>. That's expected, and it means it worked. Copy the full address from the address bar (it contains <code>code=</code>), paste it below and click <b>Link Strava</b> right away.</li>
+    </ol>
+    <div class="grid2">
+      <div class="field"><span class="label">Client ID</span><input type="text" id="cid" inputmode="numeric" placeholder="12345" autocomplete="off"></div>
+      <div class="field"><span class="label">Client Secret</span><input type="password" id="csec" placeholder="40 characters" autocomplete="off"></div>
+    </div>
+    <div class="row" style="margin-bottom:14px"><button id="btn-auth">Authorize on Strava ↗</button></div>
+    <div class="field"><span class="label">Address after approving</span><input type="text" id="code" placeholder="http://localhost/exchange_token?state=&code=…&scope=…" autocomplete="off"></div>
+    <div class="row">
+      <button class="primary" id="btn-link">Link Strava</button>
+      <span class="status"><span class="dot" id="strava-dot"></span><span id="strava-text">—</span></span>
+    </div>
+    <div class="msg" id="strava-msg"></div>
+  </section>
+
+  <section id="s-pages">
+    <h2><span class="n">04</span>Pages</h2>
+    <p class="lead">The carousel, in order. Each page can count one sport or all of them.</p>
+    <div class="pages" id="pages"></div>
+    <div class="row" style="margin-bottom:24px"><button class="small quiet" id="btn-add">+ Add page</button></div>
+    <div class="field"><span class="label">Power durations (up to 6)</span><div class="chips" id="chips"></div></div>
+    <div class="field" style="margin-top:10px"><span class="label">Yearly goal (optional)</span>
+      <div class="row"><input type="number" id="goal" min="0" step="100" placeholder="No goal" style="width:160px"><span class="status" id="goal-unit">km</span></div>
+      <span class="status">Adds a pace bar to the year page. Leave empty for none.</span></div>
+  </section>
+
+  <section id="s-display">
+    <h2><span class="n">05</span>Display</h2>
+    <div>
+      <div class="toggle"><span>Seconds per page</span><input type="number" id="dwell" min="3" max="600" value="8" style="width:90px"></div>
+      <div class="toggle"><span>Refresh every (minutes)</span><input type="number" id="refresh" min="5" max="720" value="15" style="width:90px"></div>
+      <div class="toggle"><span>Units</span><div class="seg" id="units"><button data-v="km" class="on">km</button><button data-v="mi">mi</button></div></div>
+      <div class="toggle"><span>Theme</span><div class="seg" id="theme"><button data-v="dark" class="on">Dark</button><button data-v="light">Light</button></div></div>
+      <div class="toggle"><span>Brightness</span><input type="range" id="bri" min="10" max="255" value="180"></div>
+      <div class="toggle"><span>Night, 21:00–06:00</span><div class="seg" id="night"><button data-v="off">Off</button><button data-v="dim">Dim</button><button data-v="red" class="on">Red</button></div></div>
+      <div class="toggle" id="nbri-row"><span>Night brightness</span><input type="range" id="nbri" min="5" max="255" value="140"></div>
+      <div class="toggle"><span>Upside down (USB on top)</span><input type="checkbox" class="sw" id="flip"></div>
+      <div class="toggle"><span>Time zone</span><select id="tz" style="width:auto;max-width:60%"></select></div>
+      <div class="toggle" style="align-items:flex-start;flex-direction:column;gap:10px">
+        <div style="display:flex;justify-content:space-between;width:100%;align-items:center"><span>Weather location</span><span class="status" id="loc-text">Automatic</span></div>
+        <div class="row" style="width:100%">
+          <input type="text" id="loc-q" placeholder="Search a city" autocomplete="off" style="flex:1;min-width:140px">
+          <button class="small" id="btn-loc-find">Search</button>
+          <button class="small quiet" id="btn-loc-me">Use my location</button>
+          <button class="small quiet" id="btn-loc-auto">Automatic</button>
+        </div>
+        <div class="nets" id="loc-results" hidden style="width:100%;margin:0"></div>
+      </div>
+    </div>
+    <div class="row" style="margin-top:20px">
+      <button class="primary" id="btn-save" disabled>Save to display</button>
+      <span class="msg" id="save-msg" style="margin:0"></span>
+    </div>
+  </section>
+
+  <section id="s-more" class="locked">
+    <h2><span class="n">06</span>Maintenance</h2>
+    <div class="row">
+      <button class="small" id="btn-refresh">Sync now</button>
+      <button class="small quiet" id="btn-unlink">Unlink Strava</button>
+      <button class="small danger" id="btn-reset">Factory reset</button>
+    </div>
+  </section>
+  <footer>KM0 by minigorille.com &middot; works with Strava</footer>
+</main>
+
+<aside class="aside">
+  <div class="aside-head"><span class="label">Preview</span><div class="btns"><button class="small quiet" id="prev" title="Previous page">‹</button><button class="small quiet" id="next" title="Next page">›</button></div></div>
+  <div class="device"><div class="screen" id="screen"><div class="track" id="track"></div><div class="dots" id="pdots" hidden></div></div></div>
+  <div class="cap">Sample numbers. Your own appear on the display.</div>
+</aside>
+</div>
+
+<script>
+(() => {
+"use strict";
+const SVC = "5d0a0001-7a3e-4c1b-9f6e-2b8c4d1e0a01";
+const RX  = "5d0a0002-7a3e-4c1b-9f6e-2b8c4d1e0a01";
+const TX  = "5d0a0003-7a3e-4c1b-9f6e-2b8c4d1e0a01";
+const REDIRECT = "http://localhost/exchange_token";
+const POWER = ["5s","15s","30s","1m","2m","5m","10m","20m","30m","60m"];
+const PAGE_TYPES = {today:"Today", week:"This week", month:"This month", year:"This year", power:"Best power (month)", weather:"Weather", arcade:"Arcade rider"};
+const NO_SPORT = {power:"ride", weather:"all"};
+const SPORTS = {all:"All sports", ride:"Cycling", run:"Running", swim:"Swimming", walk:"Walk & hike"};
+
+const $ = id => document.getElementById(id);
+const store = {
+  get(k){ try { return localStorage.getItem(k); } catch { return null; } },
+  set(k,v){ try { localStorage.setItem(k,v); } catch {} }
+};
+
+// ---------- state ----------
+const state = {
+  pages: [{type:"today",sport:"all"},{type:"week",sport:"all"},{type:"month",sport:"all"},{type:"year",sport:"all"},{type:"power",sport:"ride"},{type:"weather",sport:"all"},{type:"arcade",sport:"all"}],
+  loc: null,
+  power: ["5s","1m","5m","20m","60m"],
+  units: "km", theme: "dark", night: "red", tz: null
+};
+
+// ---------- time zones (IANA -> POSIX) ----------
+const CET = "CET-1CEST,M3.5.0,M10.5.0/3", EET = "EET-2EEST,M3.5.0/3,M10.5.0/4";
+const US = r => r + ",M3.2.0,M11.1.0";
+const TZ = {
+  "Europe/Paris":CET,"Europe/Berlin":CET,"Europe/Madrid":CET,"Europe/Rome":CET,"Europe/Amsterdam":CET,"Europe/Brussels":CET,
+  "Europe/Zurich":CET,"Europe/Vienna":CET,"Europe/Stockholm":CET,"Europe/Oslo":CET,"Europe/Copenhagen":CET,"Europe/Prague":CET,
+  "Europe/Warsaw":CET,"Europe/Budapest":CET,"Europe/Luxembourg":CET,"Europe/Monaco":CET,"Europe/Andorra":CET,"Europe/Ljubljana":CET,
+  "Europe/London":"GMT0BST,M3.5.0/1,M10.5.0","Europe/Dublin":"GMT0IST,M3.5.0/1,M10.5.0","Europe/Lisbon":"WET0WEST,M3.5.0/1,M10.5.0",
+  "Atlantic/Canary":"WET0WEST,M3.5.0/1,M10.5.0",
+  "Europe/Athens":EET,"Europe/Helsinki":EET,"Europe/Kyiv":EET,"Europe/Kiev":EET,"Europe/Bucharest":EET,"Europe/Sofia":EET,
+  "Europe/Riga":EET,"Europe/Tallinn":EET,"Europe/Vilnius":EET,"Europe/Istanbul":"<+03>-3","Europe/Moscow":"MSK-3",
+  "America/New_York":US("EST5EDT"),"America/Toronto":US("EST5EDT"),"America/Montreal":US("EST5EDT"),"America/Chicago":US("CST6CDT"),
+  "America/Denver":US("MST7MDT"),"America/Phoenix":"MST7","America/Los_Angeles":US("PST8PDT"),"America/Vancouver":US("PST8PDT"),
+  "America/Anchorage":US("AKST9AKDT"),"Pacific/Honolulu":"HST10","America/Mexico_City":"CST6","America/Bogota":"<-05>5",
+  "America/Sao_Paulo":"<-03>3","America/Argentina/Buenos_Aires":"<-03>3","America/Santiago":"<-04>4<-03>,M9.1.6/24,M4.1.6/24",
+  "Asia/Tokyo":"JST-9","Asia/Seoul":"KST-9","Asia/Shanghai":"CST-8","Asia/Hong_Kong":"HKT-8","Asia/Singapore":"<+08>-8",
+  "Asia/Taipei":"CST-8","Asia/Kolkata":"IST-5:30","Asia/Dubai":"<+04>-4","Asia/Bangkok":"<+07>-7","Asia/Jakarta":"WIB-7",
+  "Asia/Jerusalem":"IST-2IDT,M3.4.4/26,M10.5.0","Australia/Sydney":"AEST-10AEDT,M10.1.0,M4.1.0/3",
+  "Australia/Melbourne":"AEST-10AEDT,M10.1.0,M4.1.0/3","Australia/Brisbane":"AEST-10","Australia/Perth":"AWST-8",
+  "Australia/Adelaide":"ACST-9:30ACDT,M10.1.0,M4.1.0/3","Pacific/Auckland":"NZST-12NZDT,M9.5.0,M4.1.0/3",
+  "Africa/Johannesburg":"SAST-2","Africa/Casablanca":"<+01>-1","Africa/Nairobi":"EAT-3","Africa/Cairo":"EET-2","UTC":"UTC0"
+};
+function fixedOffsetTz(){
+  const off = -new Date().getTimezoneOffset(); // minutes east of UTC
+  const s = off >= 0 ? "+" : "-", a = Math.abs(off), h = Math.floor(a/60), m = a%60;
+  const name = `<${s}${String(h).padStart(2,"0")}${m?String(m).padStart(2,"0"):""}>`;
+  return `${name}${off>=0?"-":""}${h}${m?":"+String(m).padStart(2,"0"):""}`;
+}
+function fillTz(selected){
+  const sel = $("tz"); sel.innerHTML = "";
+  const here = Intl.DateTimeFormat().resolvedOptions().timeZone;
+  const entries = Object.keys(TZ).sort().map(k => [k, TZ[k]]);
+  if (!TZ[here]) entries.unshift([here + " (fixed offset)", fixedOffsetTz()]);
+  for (const [name, posix] of entries){
+    const o = document.createElement("option"); o.value = posix; o.textContent = name.replace(/_/g," ");
+    o.dataset.name = name; sel.appendChild(o);
+  }
+  const want = selected || TZ[here] || fixedOffsetTz();
+  const match = [...sel.options].find(o => o.dataset.name === here && o.value === want) || [...sel.options].find(o => o.value === want);
+  if (match) match.selected = true;
+  else { const o = document.createElement("option"); o.value = want; o.textContent = want; o.selected = true; sel.prepend(o); }
+}
+
+// ---------- Bluetooth ----------
+let rx = null, device = null, rxBuf = "";
+const decoder = new TextDecoder(), encoder = new TextEncoder();
+const waiters = [];
+function log(t){ const l = $("log"); l.textContent = (l.textContent + "\n" + t).trim().split("\n").slice(-6).join("\n"); l.scrollTop = 1e9; }
+function onNotify(e){
+  rxBuf += decoder.decode(e.target.value, {stream:true});
+  let i;
+  while ((i = rxBuf.indexOf("\n")) >= 0){
+    const line = rxBuf.slice(0, i); rxBuf = rxBuf.slice(i + 1);
+    if (!line.trim()) continue;
+    let msg; try { msg = JSON.parse(line); } catch { continue; }
+    if (msg.type === "log") { log(msg.msg); continue; }
+    if (msg.type === "info") applyInfo(msg);
+    for (let k = waiters.length - 1; k >= 0; k--) if (waiters[k].type === msg.type) { waiters[k].resolve(msg); waiters.splice(k,1); }
+  }
+}
+async function send(obj){
+  if (!rx) throw new Error("Not connected");
+  const bytes = encoder.encode(JSON.stringify(obj) + "\n");
+  for (let i = 0; i < bytes.length; i += 180) await rx.writeValueWithResponse(bytes.slice(i, i + 180));
+}
+function request(obj, type, ms = 20000){
+  return new Promise((resolve, reject) => {
+    const w = {type, resolve}; waiters.push(w);
+    setTimeout(() => { const k = waiters.indexOf(w); if (k >= 0){ waiters.splice(k,1); reject(new Error("The display did not answer in time")); } }, ms);
+    send(obj).catch(err => { const k = waiters.indexOf(w); if (k >= 0) waiters.splice(k,1); reject(err); });
+  });
+}
+function setDot(id, cls){ $(id).className = "dot " + (cls || ""); }
+function setConnected(on){
+  for (const s of ["s-wifi","s-strava","s-more"]) $(s).classList.toggle("locked", !on);
+  $("btn-save").disabled = !on;
+  $("btn-connect").textContent = on ? "Disconnect" : "Connect display";
+  setDot("conn-dot", on ? "on" : "");
+  if (!on){ $("conn-text").textContent = "Not connected"; rx = null; }
+}
+async function connect(){
+  if (device && device.gatt.connected){ device.gatt.disconnect(); return; }
+  try {
+    setDot("conn-dot","busy"); $("conn-text").textContent = "Choose your display…";
+    device = await navigator.bluetooth.requestDevice({filters:[{services:[SVC]},{namePrefix:"KM0"}], optionalServices:[SVC]});
+    device.addEventListener("gattserverdisconnected", () => { setConnected(false); log("Disconnected"); });
+    $("conn-text").textContent = "Connecting…";
+    const server = await device.gatt.connect();
+    const svc = await server.getPrimaryService(SVC);
+    rx = await svc.getCharacteristic(RX);
+    const tx = await svc.getCharacteristic(TX);
+    await tx.startNotifications();
+    tx.addEventListener("characteristicvaluechanged", onNotify);
+    setConnected(true);
+    $("conn-text").textContent = device.name || "Connected";
+    await request({cmd:"hello"}, "info", 8000);
+  } catch (e){
+    setConnected(false);
+    if (e.name !== "NotFoundError") { log(e.message); setDot("conn-dot","err"); }
+  }
+}
+function applyInfo(m){
+  $("conn-text").textContent = `${m.name} · v${m.fw}`;
+  const w = m.wifi || {};
+  if (w.ssid && !$("ssid").value) $("ssid").value = w.ssid;
+  setDot("wifi-dot", w.connected ? "on" : (w.ssid ? "err" : ""));
+  $("wifi-text").textContent = w.connected ? `${w.ssid} · ${w.ip}` : (w.ssid ? `${w.ssid} · not connected` : "Not set");
+  const s = m.strava || {};
+  if (s.client_id && !$("cid").value) $("cid").value = s.client_id;
+  setDot("strava-dot", s.linked ? (s.state === "ok" ? "on" : s.state === "syncing" ? "busy" : "err") : "");
+  $("strava-text").textContent = s.linked
+    ? `${s.athlete || "Linked"} · ${s.state === "ok" ? (s.activities + " activities this year") : s.state.replace("_"," ")}${s.message ? " · " + s.message : ""}`
+    : "Not linked";
+  if (m.settings) loadSettings(m.settings);
+}
+
+// ---------- Wi-Fi ----------
+async function scan(){
+  const b = $("btn-scan"); b.disabled = true; b.textContent = "Scanning…";
+  try {
+    const r = await request({cmd:"scan"}, "scan", 20000);
+    const box = $("nets"); box.innerHTML = ""; box.hidden = !r.networks.length;
+    for (const n of r.networks){
+      const l = document.createElement("label");
+      const bars = n.rssi > -55 ? "▂▄▆█" : n.rssi > -67 ? "▂▄▆" : n.rssi > -78 ? "▂▄" : "▂";
+      l.innerHTML = `<span><input type="radio" name="net"><span></span></span><span class="sig">${n.secure ? "🔒 " : ""}${bars}</span>`;
+      l.querySelector("span span").textContent = n.ssid;
+      l.querySelector("input").addEventListener("change", () => { $("ssid").value = n.ssid; $("pass").value = ""; $("pass").focus(); });
+      box.appendChild(l);
+    }
+  } catch (e){ log(e.message); }
+  b.disabled = false; b.textContent = "Scan networks";
+}
+async function joinWifi(){
+  const ssid = $("ssid").value.trim(), pass = $("pass").value;
+  const msg = $("wifi-msg"); msg.className = "msg"; msg.textContent = "Connecting…";
+  if (!ssid){ msg.className = "msg err"; msg.textContent = "Pick a network first."; return; }
+  setDot("wifi-dot","busy");
+  try {
+    const r = await request({cmd:"wifi", ssid, pass}, "wifi", 40000);
+    if (r.ok){ msg.className = "msg ok"; msg.textContent = `Connected · ${r.ip}`; $("pass").value = ""; }
+    else { msg.className = "msg err"; msg.textContent = r.error; }
+  } catch (e){ msg.className = "msg err"; msg.textContent = e.message; }
+  request({cmd:"status"}, "info", 8000).catch(()=>{});
+}
+
+// ---------- Strava ----------
+function authorize(){
+  const cid = $("cid").value.trim();
+  const msg = $("strava-msg");
+  if (!/^\d+$/.test(cid)){ msg.className = "msg err"; msg.textContent = "Enter your numeric Client ID first."; return; }
+  store.set("sd_cid", cid);
+  const u = new URL("https://www.strava.com/oauth/authorize");
+  u.search = new URLSearchParams({client_id:cid, response_type:"code", redirect_uri:REDIRECT, approval_prompt:"force", scope:"read,activity:read_all"});
+  window.open(u.toString(), "_blank", "noopener");
+  msg.className = "msg"; msg.textContent = "Approve on Strava. The next tab will say \"This site can't be reached\". That's normal: copy its whole address and paste it below.";
+}
+function extractCode(v){
+  v = v.trim();
+  if (/^[0-9a-f]{20,}$/i.test(v)) return {code:v, scope:null};
+  try { const u = new URL(v); return {code:u.searchParams.get("code"), scope:u.searchParams.get("scope"), error:u.searchParams.get("error")}; }
+  catch { return {code:null}; }
+}
+async function linkStrava(){
+  const msg = $("strava-msg"); msg.className = "msg err";
+  const cid = $("cid").value.trim(), sec = $("csec").value.trim();
+  const p = extractCode($("code").value);
+  if (p.error === "access_denied") { msg.textContent = "Strava says access was denied. Authorize again and approve."; return; }
+  if (!cid || !sec) { msg.textContent = "Client ID and Client Secret are required."; return; }
+  if (!p.code) { msg.textContent = "Couldn't find a code in that address. Paste the whole address."; return; }
+  if (p.scope && !/activity:read/.test(p.scope)) { msg.textContent = "Activity access was unticked on Strava. Authorize again and keep every box ticked."; return; }
+  msg.className = "msg"; msg.textContent = "Linking…"; setDot("strava-dot","busy");
+  try {
+    const r = await request({cmd:"strava", client_id:cid, client_secret:sec, code:p.code}, "strava", 40000);
+    if (r.ok){ msg.className = "msg ok"; msg.textContent = `Linked to ${r.athlete}. The display is syncing.`; $("code").value = ""; $("csec").value = ""; }
+    else { msg.className = "msg err"; msg.textContent = r.error + (/(invalid|code)/i.test(r.error) ? " · codes work once and expire quickly, so authorize again." : ""); }
+  } catch (e){ msg.className = "msg err"; msg.textContent = e.message; }
+  request({cmd:"status"}, "info", 8000).catch(()=>{});
+}
+
+// ---------- pages editor ----------
+function opt(map, sel){ return Object.entries(map).map(([k,v]) => `<option value="${k}"${k===sel?" selected":""}>${v}</option>`).join(""); }
+function renderPages(){
+  const box = $("pages"); box.innerHTML = "";
+  state.pages.forEach((p, i) => {
+    const d = document.createElement("div"); d.className = "page";
+    d.innerHTML = `<span class="i">${String(i+1).padStart(2,"0")}</span>
+      <select data-k="type">${opt(PAGE_TYPES, p.type)}</select>
+      <select data-k="sport"${p.type in NO_SPORT?" disabled":""}>${p.type in NO_SPORT ? (p.type==="power" ? opt({ride:"Power meter"}, "ride") : opt({all:"—"}, "all")) : opt(SPORTS, p.sport)}</select>
+      <span class="ctl"><button class="icon" data-a="up" title="Move up">↑</button><button class="icon" data-a="down" title="Move down">↓</button><button class="icon" data-a="del" title="Remove">×</button></span>`;
+    d.querySelectorAll("select").forEach(s => s.addEventListener("change", () => { p[s.dataset.k] = s.value; if (p.type in NO_SPORT) p.sport = NO_SPORT[p.type]; renderPages(); }));
+    d.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
+      const a = b.dataset.a;
+      if (a === "del" && state.pages.length > 1) state.pages.splice(i,1);
+      if (a === "up" && i > 0) [state.pages[i-1], state.pages[i]] = [state.pages[i], state.pages[i-1]];
+      if (a === "down" && i < state.pages.length-1) [state.pages[i+1], state.pages[i]] = [state.pages[i], state.pages[i+1]];
+      renderPages();
+    }));
+    box.appendChild(d);
+  });
+  $("btn-add").disabled = state.pages.length >= 12;
+  renderPreview();
+}
+function renderChips(){
+  const box = $("chips"); box.innerHTML = "";
+  for (const k of POWER){
+    const c = document.createElement("span"); c.className = "chip" + (state.power.includes(k) ? " on" : ""); c.textContent = k;
+    c.addEventListener("click", () => {
+      if (state.power.includes(k)) { if (state.power.length > 1) state.power = state.power.filter(x => x !== k); }
+      else if (state.power.length < 6) state.power = POWER.filter(x => state.power.includes(x) || x === k);
+      renderChips(); renderPreview();
+    });
+    box.appendChild(c);
+  }
+}
+function seg(id, key){
+  $(id).querySelectorAll("button").forEach(b => b.addEventListener("click", () => { state[key] = b.dataset.v; syncSeg(id, key); renderPreview(); }));
+}
+function syncSeg(id, key){ $(id).querySelectorAll("button").forEach(b => b.classList.toggle("on", b.dataset.v === state[key])); }
+
+function loadSettings(s){
+  if (Array.isArray(s.pages) && s.pages.length) state.pages = s.pages.map(p => ({type:p.type, sport:p.sport||"all"}));
+  if (Array.isArray(s.power) && s.power.length) state.power = s.power;
+  if (s.units) state.units = s.units;
+  if (s.theme) state.theme = s.theme;
+  if (s.dwell) $("dwell").value = s.dwell;
+  if (s.refresh) $("refresh").value = s.refresh;
+  if (s.brightness) $("bri").value = s.brightness;
+  if (s.night_brightness) $("nbri").value = s.night_brightness;
+  $("goal").value = s.year_goal ? s.year_goal : "";
+  if (typeof s.night === "string") state.night = s.night;
+  if (typeof s.flip === "boolean") $("flip").checked = s.flip;
+  state.loc = (typeof s.lat === "number") ? {lat:s.lat, lon:s.lon, place:s.place || ""} : null;
+  showLoc();
+  // time zone: always follow this computer's zone (the person setting it up is next to the display)
+  $("goal-unit").textContent = s.units || state.units;
+  syncSeg("units","units"); syncSeg("theme","theme"); syncSeg("night","night"); syncNightRow(); renderChips(); renderPages();
+}
+function collectSettings(){
+  return {
+    pages: state.pages, power: state.power, units: state.units, theme: state.theme,
+    dwell: +$("dwell").value || 8, refresh: +$("refresh").value || 15, brightness: +$("bri").value, night_brightness: +$("nbri").value, year_goal: Math.max(0, Math.round(+$("goal").value || 0)),
+    night: state.night, flip: $("flip").checked, tz: $("tz").value,
+    ...(state.loc ? {lat: state.loc.lat, lon: state.loc.lon, place: state.loc.place} : {location: "auto"})
+  };
+}
+async function save(){
+  const msg = $("save-msg"); msg.className = "msg"; msg.textContent = "Saving…";
+  try { const r = await request({cmd:"settings", settings: collectSettings()}, "settings", 10000); msg.className = "msg ok"; msg.textContent = r.ok ? "Saved" : "Failed"; }
+  catch (e){ msg.className = "msg err"; msg.textContent = e.message; }
+  setTimeout(() => { msg.textContent = ""; }, 4000);
+}
+
+// ---------- weather location ----------
+function showLoc(){
+  $("loc-text").textContent = state.loc ? (state.loc.place || `${state.loc.lat.toFixed(2)}, ${state.loc.lon.toFixed(2)}`) : "Automatic (from your internet connection)";
+}
+function pickLoc(l){ state.loc = l; showLoc(); $("loc-results").hidden = true; renderPreview(); }
+async function findLoc(){
+  const q = $("loc-q").value.trim(); if (!q) return;
+  const box = $("loc-results"); box.innerHTML = ""; box.hidden = false;
+  try {
+    const r = await fetch("https://geocoding-api.open-meteo.com/v1/search?count=6&language=en&name=" + encodeURIComponent(q)).then(r => r.json());
+    if (!r.results || !r.results.length){ box.innerHTML = '<label><span class="sig">No match</span></label>'; return; }
+    for (const g of r.results){
+      const l = document.createElement("label");
+      l.innerHTML = '<span></span><span class="sig"></span>';
+      l.firstChild.textContent = g.name;
+      l.lastChild.textContent = [g.admin1, g.country].filter(Boolean).join(", ");
+      l.addEventListener("click", () => pickLoc({lat:g.latitude, lon:g.longitude, place:g.name}));
+      box.appendChild(l);
+    }
+  } catch { box.innerHTML = '<label><span class="sig">Search needs an internet connection</span></label>'; }
+}
+function myLoc(){
+  if (!navigator.geolocation) return;
+  $("loc-text").textContent = "Locating…";
+  navigator.geolocation.getCurrentPosition(
+    p => pickLoc({lat:+p.coords.latitude.toFixed(4), lon:+p.coords.longitude.toFixed(4), place:""}),
+    () => { showLoc(); log("Location permission was refused"); }, {timeout:10000});
+}
+
+// ---------- preview ----------
+const SAMPLE = {
+  today: {all:[42.3, "1", "01", 1, 167], ride:[42.3,"1","01",1,167], run:[8.1,"","42",1,30], swim:[1.5,"","34",1,0], walk:[4.2,"","58",1,20]},
+  week:  {all:[142.6, "6", "12", 5, 1240], ride:[128.4,"4","58",3,1180], run:[14.2,"1","14",2,60], swim:[2.4,"","52",1,0], walk:[6.1,"1","20",1,40]},
+  month: {all:[612, "27", "40", 21, 6420], ride:[540,"21","05",14,6010], run:[62.3,"5","35",6,410], swim:[9.8,"3","10",4,0], walk:[22.5,"5","02",4,280]},
+  year:  {all:[7845, "342", "", 268, 71200], ride:[6920,"281","",171,66100], run:[742,"61","",80,4900], swim:[96,"34","",30,0], walk:[210,"48","",41,2100]},
+  power: {"5s":1024,"15s":890,"30s":702,"1m":512,"2m":428,"5m":366,"10m":331,"20m":309,"30m":296,"60m":278}
+};
+let cur = 0;
+const MON = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","DEC"];
+const MONF = ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
+const fmt = n => n >= 100 ? Math.round(n).toLocaleString("en").replace(/,/g," ") : n.toFixed(1);
+function esc(s){ return String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+function screenHtml(p){
+  const now = new Date(), Y = now.getFullYear();
+  const tag = p.type === "power" ? "" : ({all:"",ride:"RIDE",run:"RUN",swim:"SWIM",walk:"WALK"}[p.sport]);
+  const mi = state.units === "mi";
+  let h = `<div class="a lab" style="top:13px">${p.type === "power" ? "BEST POWER" : p.type === "today" ? "TODAY" : "THIS " + p.type.toUpperCase()}</div><div class="tag" style="top:13px">${tag}</div>`;
+  if (p.type === "weather"){
+    const place = state.loc && state.loc.place ? state.loc.place.toUpperCase() : "YOUR CITY";
+    const C = v => state.units === "mi" ? Math.round(v*9/5+32) : v;
+    return `<div class="a lab" style="top:13px">WEATHER</div><div class="a sub" style="top:31px">${esc(place)}</div>
+      <svg style="position:absolute;left:14px;top:72px" width="62" height="64" viewBox="0 0 62 64">
+        <g fill="var(--sacc)"><circle cx="40" cy="20" r="11"/></g>
+        <g stroke="var(--sacc)" stroke-width="3" stroke-linecap="round">${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<line x1="${40+Math.cos(a)*17}" y1="${20+Math.sin(a)*17}" x2="${40+Math.cos(a)*23}" y2="${20+Math.sin(a)*23}"/>`}).join("")}</g>
+        <g fill="var(--sbg)"><circle cx="13" cy="41" r="14"/><circle cx="27" cy="33" r="18"/><circle cx="41" cy="42" r="13"/><rect x="0" y="37" width="56" height="18" rx="9"/></g>
+        <g fill="var(--sfg)"><circle cx="13" cy="41" r="11"/><circle cx="27" cy="33" r="15"/><circle cx="41" cy="42" r="10"/><rect x="2" y="40" width="50" height="12" rx="6"/></g>
+      </svg>
+      <div class="a sub" style="left:88px;top:68px">HIGH / LOW</div><div class="a m" style="left:88px;top:82px">${C(12)}°&nbsp;<span style="color:var(--sdim)">${C(6)}°</span></div>
+      <div class="a sub" style="left:88px;top:120px">RAIN</div><div class="a m" style="left:88px;top:134px">20%</div>
+      <div class="a hero" style="top:168px;font-size:72px">${C(9)}°</div>
+      <div class="a u" style="top:238px">PARTLY CLOUDY</div>
+      <div class="rule" style="top:262px"></div><div class="bar" style="top:261px;width:90px"></div>
+      <div class="a sub" style="top:273px">SUNRISE</div><div class="a sub" style="top:273px;text-align:right">SUNSET</div>
+      <div class="a m" style="top:286px">07:26</div><div class="a m" style="top:286px;text-align:right">16:30</div>`;
+  }
+  if (p.type === "arcade"){
+    const px = (x,y,c) => `<rect x="${x}" y="${y}" width="1" height="1" fill="${c}"/>`;
+    const rows = [".....w.....",".....w.....",".....w.....",".....w.....","..ggggggg..","..g..w..g..","..g.....g..","...g.o.g...","...gooog...","..ggooogg..","..ggggggg..","..ggggggg..","...ggggg...","...ggggg...","....ggg....","..s.....s..","..s..w..s..","..s..w.....","..s..w.....",".....w.....",".....w.....",".....w....."];
+    const col = {w:"#555",g:"#f2f2f0",o:"#ff641e",s:"#b0b0ac"};
+    let svg = ""; rows.forEach((r,y) => [...r].forEach((c,x) => { if (col[c]) svg += px(x,y,col[c]); }));
+    return `<div class="arcade"><div class="road"></div>
+      <svg class="rider" width="44" height="88" viewBox="0 0 11 22" shape-rendering="crispEdges">${svg}</svg>
+      <div class="hud" style="left:14px">YEAR<b>${state.units==="mi"?"4 875":"12 661"}</b></div><div class="hud" style="right:14px;text-align:right">TODAY<b>42.3</b></div></div>`;
+  }
+  if (p.type === "power"){
+    h += `<div class="a sub" style="top:31px">${MONF[now.getMonth()]} · 9 RIDES</div>`;
+    const rows = state.power.slice(0,6), top = 58, rowH = Math.min(50, Math.floor(248 / rows.length));
+    rows.forEach((k, i) => {
+      const y0 = top + i*rowH, num = k.slice(0,-1), unit = k.endsWith("s") ? "SEC" : "MIN";
+      if (i) h += `<div class="rule" style="top:${y0}px"></div>`;
+      h += `<div class="prow" style="top:${y0 + rowH/2 - 15}px"><span style="color:var(--sdim)"><span class="m">${num}</span> <span class="sub">${unit}</span></span><span class="v">${fmt(SAMPLE.power[k])}</span></div>`;
+    });
+    return h;
+  }
+  const s = SAMPLE[p.type][p.sport] || SAMPLE[p.type].all;
+  const dist = mi ? s[0] / 1.609 : s[0], elev = mi ? Math.round(s[4] * 3.281) : s[4];
+  let sub, prog;
+  const day = (now.getDay() + 6) % 7;
+  if (p.type === "today"){ sub = `${["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"][now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]}`; prog = (now.getHours()*60+now.getMinutes())/1440; }
+  else if (p.type === "week"){ const a = new Date(now - day*864e5), b = new Date(+a + 6*864e5); sub = `${a.getDate()}${a.getMonth()!==b.getMonth()?" "+MON[a.getMonth()]:""} - ${b.getDate()} ${MON[b.getMonth()]}`; prog = (day + .5) / 7; }
+  else if (p.type === "month"){ sub = `${MONF[now.getMonth()]} ${Y}`; prog = now.getDate() / new Date(Y, now.getMonth()+1, 0).getDate(); }
+  else { const d = Math.floor((now - new Date(Y,0,1)) / 864e5) + 1; sub = `${Y} - DAY ${d}`; prog = d / 365; }
+  const hero = fmt(dist), size = hero.length <= 3 ? 72 : hero.length <= 4 ? 60 : hero.length <= 5 ? 48 : 40;
+  const time = s[1] ? `${s[1]}<small>h</small>${s[2] ? " " + s[2] + "<small>m</small>" : ""}` : `${s[2]}<small>m</small>`;
+  const goal = p.type === "year" ? Math.round(+$("goal").value || 0) : 0;
+  const G = goal ? 1 : 0, y = (a, b) => G ? b : a;   // layout shifts when the goal bar is shown
+  let goalHtml = "";
+  if (goal){
+    const pct = Math.min(1, dist / goal), d = dist - goal * prog, U = mi ? " MI" : " KM";
+    const status = dist >= goal ? "GOAL REACHED" : Math.abs(d) < 1 ? "ON PACE" : d > 0 ? `${fmt(d)} AHEAD` : `${fmt(-d)} BEHIND`;
+    const col = dist >= goal ? "var(--sacc)" : d >= 0 ? "var(--sfg)" : "var(--sdim)";
+    goalHtml = `<div style="position:absolute;left:14px;right:14px;top:157px;height:3px;background:var(--sfaint)"><i style="display:block;height:3px;width:${pct*100}%;background:var(--sfg)"></i></div>
+      <div style="position:absolute;left:${14 + Math.round(142*prog) - 1}px;top:153px;width:2px;height:11px;background:var(--sacc)"></div>
+      <div class="a sub" style="top:168px;color:${col}">${status}</div><div class="a sub" style="top:168px;text-align:right">OF ${fmt(goal)}</div>`;
+  }
+  h += `<div class="a sub" style="top:31px">${sub}</div>
+    <div class="rule" style="top:52px"></div><div class="bar" style="top:51px;width:${Math.round(142*prog)}px"></div>
+    <div class="a hero" style="top:${y(140,124) - size*0.75}px;font-size:${size}px">${hero}</div>
+    <div class="a u" style="top:${y(154,136)}px">${mi ? "MILES" : "KILOMETRES"}</div>${goalHtml}
+    <div class="rule" style="top:${y(184,192)}px"></div>
+    <div class="a u" style="top:${y(198,204)}px">MOVING TIME</div>
+    <div class="a v" style="top:${y(216,220)}px">${time}</div>
+    <div class="rule" style="top:${y(262,264)}px"></div>
+    <div class="a sub" style="top:${y(273,275)}px">SESSIONS</div><div class="a sub" style="top:${y(273,275)}px;text-align:right">CLIMB</div>
+    <div class="a m" style="top:${y(286,288)}px">${s[3]}</div><div class="a m" style="top:${y(286,288)}px;text-align:right">${elev.toLocaleString("en").replace(/,/g," ")}<small style="font-size:12px;color:var(--sdim)"> ${mi?"ft":"m"}</small></div>`;
+  return h;
+}
+function renderPreview(){
+  const scr = $("screen"); scr.classList.toggle("light", state.theme === "light");
+  const t = $("track"); t.innerHTML = state.pages.map(p => `<div class="scr${p.type==="arcade"?" dark":""}">${screenHtml(p)}</div>`).join("");
+  cur = Math.min(cur, state.pages.length - 1); move(0, true);
+}
+function move(d, instant){
+  const n = state.pages.length; cur = (cur + d + n) % n;
+  const t = $("track"); if (instant) t.style.transition = "none";
+  t.style.transform = `translateX(${-cur*170}px)`;
+  if (instant) requestAnimationFrame(() => t.style.transition = "");
+  $("pdots").style.visibility = state.pages[cur] && state.pages[cur].type === "arcade" ? "hidden" : "";
+  $("pdots").innerHTML = n > 1 ? state.pages.map((_, i) => `<i class="${i===cur?"on":""}"></i>`).join("") : "";
+}
+let timer = null;
+function autoplay(){ clearInterval(timer); timer = setInterval(() => move(1), Math.max(3, +$("dwell").value || 8) * 1000); }
+
+// ---------- wire up ----------
+if (!navigator.bluetooth) { $("bt-support").hidden = false; $("btn-connect").disabled = true; }
+$("btn-connect").onclick = connect;
+$("btn-scan").onclick = scan;
+$("btn-wifi").onclick = joinWifi;
+$("btn-auth").onclick = authorize;
+$("btn-link").onclick = linkStrava;
+$("btn-save").onclick = save;
+$("btn-add").onclick = () => { state.pages.push({type:"week", sport:"all"}); renderPages(); };
+$("btn-refresh").onclick = () => request({cmd:"refresh"}, "refresh").then(() => log("Sync requested")).catch(e => log(e.message));
+$("btn-unlink").onclick = () => { if (confirm("Unlink Strava from this display?")) request({cmd:"unlink"}, "unlink").then(() => request({cmd:"status"},"info")).catch(e => log(e.message)); };
+$("btn-reset").onclick = () => { if (confirm("Erase Wi-Fi, Strava and settings from this display?")) request({cmd:"reset"}, "reset").then(() => log("Display is restarting")).catch(e => log(e.message)); };
+$("prev").onclick = () => { move(-1); autoplay(); };
+$("next").onclick = () => { move(1); autoplay(); };
+$("dwell").addEventListener("change", autoplay);
+$("pass").addEventListener("keydown", e => { if (e.key === "Enter") joinWifi(); });
+$("btn-loc-find").onclick = findLoc;
+$("btn-loc-me").onclick = myLoc;
+$("btn-loc-auto").onclick = () => pickLoc(null);
+$("loc-q").addEventListener("keydown", e => { if (e.key === "Enter") findLoc(); });
+seg("units","units"); seg("theme","theme"); seg("night","night");
+$("goal").addEventListener("input", renderPreview);
+$("units").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { $("goal-unit").textContent = state.units; }));
+function syncNightRow(){ $("nbri-row").style.display = state.night === "off" ? "none" : ""; }
+$("night").querySelectorAll("button").forEach(b => b.addEventListener("click", syncNightRow));
+// brightness sliders apply live while connected, so you can judge them on the display itself
+let liveTimer = null;
+function liveApply(){
+  clearTimeout(liveTimer);
+  liveTimer = setTimeout(() => { if (rx) send({cmd:"settings", settings:{brightness:+$("bri").value, night_brightness:+$("nbri").value}}).catch(()=>{}); }, 250);
+}
+$("bri").addEventListener("input", liveApply);
+$("nbri").addEventListener("input", liveApply);
+$("night").querySelector('[data-v="red"]').addEventListener("mouseenter", () => $("screen").classList.add("night"));
+$("night").querySelector('[data-v="red"]').addEventListener("mouseleave", () => $("screen").classList.remove("night"));
+const savedCid = store.get("sd_cid"); if (savedCid) $("cid").value = savedCid;
+// preview: the device is drawn at the real 170 px screen size, then zoomed to fill the preview block's width
+function fitDevice(){
+  const aside = document.querySelector(".aside"), dev = aside.querySelector(".device"), cs = getComputedStyle(aside);
+  const avail = aside.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+  dev.style.zoom = avail / 188;  // 188 = 170 px screen + 9 px bezel each side
+}
+new ResizeObserver(fitDevice).observe(document.querySelector(".aside"));
+fillTz(null); showLoc(); renderChips(); renderPages(); autoplay(); fitDevice();
+})();
+</script>
+</body>
+</html>

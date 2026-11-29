@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KM0 Flasher</title>
+<link rel="icon" href="km0-app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<script type="module" src="https://unpkg.com/esp-web-tools@10.0.1/dist/web/install-button.js?module"></script>
+<style>
+:root{--bg:#ededed;--card:#fff;--ink:#111;--dim:#707072;--line:#e5e5e5;--accent:#f25c19;--accent-hover:#d94d0e;--radius:24px;
+  font-family:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:880px;margin:0 auto;padding:16px;display:grid;gap:16px}
+header{background:var(--ink);color:#fff;border-radius:var(--radius);padding:36px 40px}
+.brand{font-size:22px;letter-spacing:-.03em;margin-bottom:32px}
+.brand a{color:inherit;text-decoration:none}
+.wordmark{font-weight:800}.wordmark span{color:var(--accent)}
+h1{font-weight:800;font-size:clamp(40px,7vw,68px);line-height:.92;letter-spacing:-.045em;text-transform:uppercase;margin:0}
+header p{color:#c7c7c9;margin:18px 0 0;max-width:46ch}
+section{background:var(--card);border-radius:var(--radius);padding:32px 36px}
+@media (max-width:520px){header,section{padding:28px 22px}}
+h2{font-size:26px;font-weight:800;letter-spacing:-.035em;line-height:1.1;margin:0 0 12px;display:flex;gap:12px;align-items:center}
+h2 .n{display:inline-grid;place-items:center;min-width:44px;height:30px;padding:0 10px;border-radius:999px;background:var(--accent);color:#fff;font-size:13px;font-weight:700}
+p,li{color:#333} .dim{color:var(--dim)}
+ol,ul{padding-left:22px;margin:8px 0} li{margin:6px 0}
+code{font-family:ui-monospace,SFMono-Regular,Menlo,monospace;font-size:14px;background:#f5f5f5;border-radius:6px;padding:1px 6px}
+.btn,esp-web-install-button button{display:inline-flex;align-items:center;gap:8px;font:700 16px/1 Inter,sans-serif;border:0;border-radius:999px;padding:16px 28px;background:var(--accent);color:#fff;cursor:pointer;text-decoration:none}
+.btn:hover,esp-web-install-button button:hover{background:var(--accent-hover)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.row{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin-top:18px}
+.note{border-left:3px solid var(--accent);padding:4px 0 4px 14px;color:var(--dim);margin:16px 0 0}
+.warn{background:#fff3ec;border-radius:14px;padding:14px 18px;color:#7a2e0b}
+footer{text-align:center;color:var(--dim);font-size:13px;padding:8px 0 24px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><a href="./"><span class="wordmark">KM<span>0</span></span></a></div>
+    <h1>Flash a board</h1>
+    <p>Install KM0 on a LilyGO T-Display-S3 straight from this page. No software to install, about two minutes.</p>
+  </header>
+
+  <section>
+    <h2><span class="n">01</span>What you need</h2>
+    <ul>
+      <li>A <b>LilyGO T-Display-S3</b>: the 1.9&Prime; LCD version with 16 MB flash and 8 MB PSRAM (ESP32-S3R8). Not the AMOLED, Long or Pro models.</li>
+      <li>A <b>USB-C cable that carries data</b>. Some charging cables don't, and the board then never shows up.</li>
+      <li><b>Chrome or Edge on a computer</b> (Mac, Windows, Linux). Safari and Firefox can't talk to USB devices.</li>
+    </ul>
+  </section>
+
+  <section>
+    <h2><span class="n">02</span>Install</h2>
+    <ol>
+      <li>Plug the board into this computer.</li>
+      <li>Click <b>Install KM0</b> and pick the port named <code>USB JTAG/serial debug unit</code> (on a Mac: <code>cu.usbmodem…</code>).</li>
+      <li>On a new board, accept <b>Erase device</b>. When updating a board that's already set up, leave erase <b>off</b> to keep its Wi-Fi and Strava link.</li>
+      <li>Wait for <b>Installation complete</b>, then unplug and replug the board (or press <b>RST</b>).</li>
+    </ol>
+    <div class="row">
+      <esp-web-install-button manifest="firmware/manifest.json">
+        <button slot="activate">Install KM0</button>
+        <span slot="unsupported" class="warn">This browser can't flash boards. Open this page in Chrome or Edge on a computer.</span>
+        <span slot="not-allowed" class="warn">Flashing needs a secure page (https). Open the published version of this page.</span>
+      </esp-web-install-button>
+    </div>
+    <p class="note">Board not in the list? Hold <b>BOOT</b>, tap <b>RST</b>, release <b>BOOT</b>, then click Install again. After flashing, press <b>RST</b> once.</p>
+  </section>
+
+  <section>
+    <h2><span class="n">03</span>Set it up</h2>
+    <p>After the KM0 splash, the screen says <b>SETUP</b> and shows its Bluetooth name (<code>KM0-XXXX</code>). Continue on the setup page to connect Wi-Fi and Strava.</p>
+    <div class="row"><a class="btn" href="setup.html">Open the setup page</a><a class="btn ghost" href="https://github.com/Kamazoki/KM0#readme">Full guide</a></div>
+  </section>
+  <footer>KM0 by minigorille.com · works with Strava</footer>
+</div>
+</body>
+</html>

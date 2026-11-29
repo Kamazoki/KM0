@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KM0</title>
+<link rel="icon" href="km0-app-icon.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--bg:#ededed;--card:#fff;--ink:#111;--dim:#707072;--accent:#f25c19;--accent-hover:#d94d0e;--radius:24px;
+  font-family:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{font-size:16px;line-height:1.6;-webkit-font-smoothing:antialiased}
+.wrap{max-width:1040px;margin:0 auto;padding:16px;display:grid;gap:16px}
+header{background:var(--ink);color:#fff;border-radius:var(--radius);padding:40px;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:32px;align-items:end}
+@media (max-width:760px){header{grid-template-columns:1fr;padding:28px 22px}}
+.brand{font-size:22px;letter-spacing:-.03em;margin-bottom:40px}
+.wordmark{font-weight:800}.wordmark span{color:var(--accent)}
+h1{font-weight:800;font-size:clamp(44px,8vw,92px);line-height:.9;letter-spacing:-.05em;text-transform:uppercase;margin:0}
+header p{color:#c7c7c9;margin:18px 0 0;max-width:40ch;font-size:17px}
+.shots{display:flex;gap:10px}
+.shots img{width:110px;border-radius:6px;box-shadow:0 0 0 1px #2a2a2a}
+@media (max-width:760px){.shots img{width:30%}}
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media (max-width:760px){.cards{grid-template-columns:1fr}}
+.card{background:var(--card);border-radius:var(--radius);padding:32px 36px;display:flex;flex-direction:column}
+.card h2{font-size:28px;font-weight:800;letter-spacing:-.035em;line-height:1.1;margin:0 0 10px}
+.card p{color:#333;margin:0 0 20px;flex:1}
+.btn{align-self:flex-start;display:inline-flex;font:700 16px/1 Inter,sans-serif;border-radius:999px;padding:16px 28px;background:var(--accent);color:#fff;text-decoration:none}
+.btn:hover{background:var(--accent-hover)}
+.btn.ghost{background:transparent;color:var(--ink);box-shadow:inset 0 0 0 2px var(--ink)}
+.row{display:flex;gap:10px;flex-wrap:wrap}
+footer{text-align:center;color:var(--dim);font-size:13px;padding:8px 0 24px}
+footer a{color:inherit}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <div class="brand"><span class="wordmark">KM<span>0</span></span> | Chaque sortie commence au km 0.</div>
+      <h1>Your rides,<br>on your desk</h1>
+      <p>A small, quiet display for your Strava numbers: today, this week, month and year, best power, the weather, and a little arcade rider.</p>
+    </div>
+    <div class="shots">
+      <img src="img/week.png" alt="This week page">
+      <img src="img/power.png" alt="Best power page">
+      <img src="img/weather.png" alt="Weather page">
+    </div>
+  </header>
+  <div class="cards">
+    <div class="card">
+      <h2>I was given a KM0</h2>
+      <p>It's already flashed. Plug it in, then connect it to your Wi-Fi and your Strava account from the setup page, over Bluetooth.</p>
+      <a class="btn" href="setup.html">Set up my KM0</a>
+    </div>
+    <div class="card">
+      <h2>I'm building my own</h2>
+      <p>Got a bare LilyGO T-Display-S3? Install KM0 from your browser in two minutes, then run the setup.</p>
+      <div class="row"><a class="btn" href="flash.html">Flash a board</a><a class="btn ghost" href="https://github.com/Kamazoki/KM0#readme">Guide</a></div>
+    </div>
+  </div>
+  <footer>KM0 by minigorille.com · works with Strava · <a href="https://github.com/Kamazoki/KM0">source on GitHub</a></footer>
+</div>
+</body>
+</html>
