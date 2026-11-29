@@ -611,6 +611,25 @@ static int pixText(LGFX_Sprite* s, const char* t, int x, int y, int sc, uint16_t
   return w;
 }
 
+// Draws the pixel rider at (rx, ry), sc screen pixels per sprite pixel; frame 0/1 = pedal stroke.
+static void drawPixelRider(LGFX_Sprite* s, int rx, int ry, int sc, int frame, uint16_t tyre, uint16_t body,
+                           uint16_t helmet, uint16_t legs) {
+  for (int r = 0; r < 22; r++) {
+    const char* row = r < 15 ? RIDER_TOP[r] : RIDER_LEGS[frame][r - 15];
+    for (int c = 0; c < 11; c++) {
+      uint16_t col;
+      switch (row[c]) {
+        case 'w': col = tyre; break;
+        case 'g': col = body; break;
+        case 'o': col = helmet; break;
+        case 's': col = legs; break;
+        default: continue;
+      }
+      s->fillRect(rx + c * sc, ry + r * sc, sc, sc, col);
+    }
+  }
+}
+
 static void renderArcade(LGFX_Sprite* s, const PageDef& pg) {
   const uint16_t black = lcd.color565(0, 0, 0), white = lcd.color565(0xF2, 0xF2, 0xF0);
   const uint16_t grey = lcd.color565(0x55, 0x55, 0x55), orange = lcd.color565(0xFF, 0x64, 0x1E);
@@ -631,21 +650,7 @@ static void renderArcade(LGFX_Sprite* s, const PageDef& pg) {
   float ph = (t % 6000) / 6000.0f;
   int ry = (int)(H + 10 - ph * (H + rh + 20));
   int rx = W / 2 - rw / 2 + (int)(sinf(t / 700.0f) * 18);
-  int frame = (t / 140) % 2;
-  for (int r = 0; r < 22; r++) {
-    const char* row = r < 15 ? RIDER_TOP[r] : RIDER_LEGS[frame][r - 15];
-    for (int c = 0; c < 11; c++) {
-      uint16_t col;
-      switch (row[c]) {
-        case 'w': col = grey; break;
-        case 'g': col = white; break;
-        case 'o': col = orange; break;
-        case 's': col = lcd.color565(0xB0, 0xB0, 0xAC); break;
-        default: continue;
-      }
-      s->fillRect(rx + c * sc, ry + r * sc, sc, sc, col);
-    }
-  }
+  drawPixelRider(s, rx, ry, sc, (t / 140) % 2, grey, white, orange, lcd.color565(0xB0, 0xB0, 0xAC));
 
   // HUD: this year's and today's distance as the score
   struct tm lt;
@@ -821,76 +826,6 @@ bool displayNight(bool on) {
 }
 
 
-// ---------- side-view rider (sync screen) ----------
-// Line-art cyclist in the accent colour: pedals turn, wheels spin, the ground slides by.
-static void legIK(float hx, float hy, float px, float py, float L, float& kx, float& ky) {
-  float dx = px - hx, dy = py - hy, d = sqrtf(dx * dx + dy * dy);
-  d = min(d, 2 * L - 0.01f);
-  float a = sqrtf(max(0.0f, L * L - d * d / 4));
-  float mx = hx + dx / 2, my = hy + dy / 2;
-  kx = mx + a * (dy / d);  // knee bends forward (towards the front wheel)
-  ky = my - a * (dx / d);
-  if (kx < mx) kx = mx - a * (dy / d), ky = my + a * (dx / d);
-}
-
-static void drawSideRider(LGFX_Sprite* s, int cx, int gy) {
-  float t = millis() / 1000.0f;
-  float crank = t * 2 * PI / 0.9f;
-  uint16_t c = P.accent;
-  uint16_t far = lcd.color565(0x99, 0x3C, 0x12);  // far leg/arm a step darker
-  if (cfg.light && !nightOn) far = lcd.color565(0xF0, 0xA0, 0x78);
-  const float lw = 1.4f;
-
-  // ground with dashes sliding left
-  s->drawFastHLine(M, gy, W - 2 * M, P.faint);
-  int off = (int)(t * 60) % 16;
-  for (int x = M - off; x < W - M; x += 16) s->drawFastHLine(max(M, x), gy + 4, 6, P.dim);
-
-  float rx = cx - 17, fx = cx + 17, wy = gy - 10, r = 10;
-  float bx = cx - 3, by = gy - 9;            // bottom bracket
-  float sx = cx - 8, sy = gy - 27;           // saddle
-  float hx = cx + 11, hy = gy - 29;          // bars
-  float tx = cx + 9, ty = gy - 25;           // head tube top
-
-  // wheels + spinning spokes
-  for (float wx : {rx, fx}) {
-    s->drawCircle(wx, wy, r, c);
-    s->drawCircle(wx, wy, r - 1, c);
-    for (int k = 0; k < 3; k++) {
-      float a = -t * 7 + k * PI / 3;
-      s->drawLine(wx - cosf(a) * (r - 2), wy - sinf(a) * (r - 2), wx + cosf(a) * (r - 2), wy + sinf(a) * (r - 2), P.faint);
-    }
-  }
-  // far leg first (behind the frame)
-  float hipX = sx + 1, hipY = sy - 2, L = 11.5f, cr = 5;
-  float p2x = bx + cosf(crank + PI) * cr, p2y = by + sinf(crank + PI) * cr, k2x, k2y;
-  legIK(hipX, hipY, p2x, p2y, L, k2x, k2y);
-  s->drawWideLine(hipX, hipY, k2x, k2y, lw, far);
-  s->drawWideLine(k2x, k2y, p2x, p2y, lw, far);
-
-  // frame
-  s->drawWideLine(rx, wy, bx, by, lw, c);
-  s->drawWideLine(bx, by, sx, sy, lw, c);
-  s->drawWideLine(sx, sy, rx, wy, lw, c);
-  s->drawWideLine(sx + 1, sy + 1, tx, ty, lw, c);
-  s->drawWideLine(bx, by, tx, ty, lw, c);
-  s->drawWideLine(tx, ty, fx, wy, lw, c);
-  s->drawWideLine(tx, ty, hx, hy, lw, c);
-
-  // rider: torso, head, arm
-  float shX = cx + 4, shY = gy - 38;
-  s->drawWideLine(hipX, hipY, shX, shY, 2.2f, c);
-  s->fillSmoothCircle(cx + 9, gy - 43, 4, c);
-  s->drawWideLine(shX, shY, hx, hy, lw, c);
-
-  // near leg + crank
-  float p1x = bx + cosf(crank) * cr, p1y = by + sinf(crank) * cr, k1x, k1y;
-  legIK(hipX, hipY, p1x, p1y, L, k1x, k1y);
-  s->drawWideLine(hipX, hipY, k1x, k1y, 1.8f, c);
-  s->drawWideLine(k1x, k1y, p1x, p1y, 1.6f, c);
-  s->drawWideLine(p1x - 2, p1y, p1x + 2, p1y, 1.0f, c);
-}
-
 // last message, kept so animated screens can redraw themselves
 static String msgLabel, msgTitle, msgL1, msgL2;
 static bool msgAccent = false, msgRider = false;
@@ -914,7 +849,8 @@ void displayMessage(const char* label, const String& title, const String& line1,
   s->drawFastHLine(M, 36, W - 2 * M, P.faint);
   if (rider) {  // title higher, the cyclist in the middle, the message under it
     wrapCentered(s, F_V22, title, 106, 28, accentTitle ? P.accent : P.fg);
-    drawSideRider(s, W / 2, 190);
+    // the arcade rider, standing still in the middle, pedalling
+    drawPixelRider(s, W / 2 - 16, 128, 3, (millis() / 140) % 2, P.dim, P.fg, P.accent, P.dim);
     if (line1.length()) wrapCentered(s, F_B16, line1, 228, 21, P.dim);
   } else {
     wrapCentered(s, F_V22, title, 140, 28, accentTitle ? P.accent : P.fg);
