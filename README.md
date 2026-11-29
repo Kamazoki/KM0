@@ -36,4 +36,4 @@ Project layout, serial debug keys and how to publish a new version: [guide/build
 
 ---
 
-KM0 by [minigorille.com](https://minigorille.com) · works with Strava · not affiliated with or endorsed by Strava · font: [Inter](https://rsms.me/inter/) (SIL OFL).
+KM0 by [minigorille.com](https://minigorille.com) · [MIT license](LICENSE) · works with Strava · not affiliated with or endorsed by Strava · font: [Inter](https://rsms.me/inter/) (SIL OFL).
