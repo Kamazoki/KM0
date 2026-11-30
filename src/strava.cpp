@@ -577,7 +577,19 @@ static void syncLoop(void*) {
     if (syncState == SYNC_OFFLINE || syncState == SYNC_ERROR) waitMs = 60000;
     if (syncState == SYNC_OFFLINE && syncMessage == "no time") waitMs = 15000;  // the clock usually lands within seconds
     if (syncState == SYNC_RATE) waitMs = 16 * 60000UL;
-    ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(waitMs));
+    // wait for the next sync, waking every 30 s: a failed weather fetch is retried on its own
+    // (no Strava requests) once 2 minutes have passed since the last attempt
+    uint32_t start = millis(), lastWeather = millis();
+    while (millis() - start < waitMs) {
+      uint32_t left = waitMs - (millis() - start);
+      if (ulTaskNotifyTake(pdTRUE, pdMS_TO_TICKS(min<uint32_t>(left, 30000)))) break;
+      if (weatherFailed && millis() - lastWeather >= 120000 && WiFi.status() == WL_CONNECTED && timeValid()) {
+        lastWeather = millis();
+        xSemaphoreTake(netMutex, portMAX_DELAY);
+        weatherFetch();
+        xSemaphoreGive(netMutex);
+      }
+    }
   }
 }
 

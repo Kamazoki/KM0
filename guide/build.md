@@ -88,7 +88,7 @@ Follow **[Set up your KM0](setup.md)** from step 2: Bluetooth, Wi-Fi, Strava, pa
 2. Run `tools/release.sh`. It builds, writes `docs/firmware/` (merged image, separate parts and `manifest.json`), and copies the setup page and screenshots into `docs/`.
 3. Commit and push. The web flasher serves the new version.
 
-**Serial debug keys** (115200 baud over USB): `S` screenshot, `N`/`P` next/previous page, `R` sync now, `T` night/day toggle, `X`/`Y` night skin on/off, `C` new-activity card, `F` sync screen, `U` setup screen, `H` splash. A line of JSON runs a setup command, for example `{"cmd":"status"}`, and `{"cmd":"demo"}` loads sample data (used for these screenshots) until the next reboot.
+**Serial debug keys** (115200 baud over USB): `S` screenshot, `N`/`P` next/previous page, `R` sync now, `T` night/day toggle, `X`/`Y` night skin on/off, `C` new-activity card, `F` sync screen, `U` setup screen, `H` splash, `W` pretend the forecast is stale (tests the weather retry). A line of JSON runs a setup command, for example `{"cmd":"status"}`, and `{"cmd":"demo"}` loads sample data (used for these screenshots) until the next reboot.
 
 **How it works, briefly**
 

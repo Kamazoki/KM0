@@ -9,3 +9,5 @@ void beginHttps(HTTPClient& http, WiFiClientSecure& client, const String& url);
 char* readBody(HTTPClient& http, size_t& len, String& err);
 // Weather + location refresh; call with netMutex held.
 void weatherFetch();
+// true when the last weather attempt failed (the sync task then retries it every 2 minutes)
+extern volatile bool weatherFailed;

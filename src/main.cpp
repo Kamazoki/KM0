@@ -7,6 +7,7 @@
 #include "ble_setup.h"
 #include "display.h"
 #include "strava.h"
+#include "net.h"
 
 static const int BTN_PREV = 0, BTN_NEXT = 14;
 static const uint32_t BLE_WINDOW_MS = 10UL * 60 * 1000;
@@ -505,6 +506,13 @@ void loop() {
     if (c == 'P') serialNav = -1;
     if (c == 'R') syncNow();
     if (c == 'T') toggleNight();  // same as a KEY short press
+    if (c == 'W') {  // test: pretend the forecast is 2 h old and the last fetch failed (retry should fix it)
+      xSemaphoreTake(dataMutex, portMAX_DELAY);
+      weather.at -= 7200;
+      xSemaphoreGive(dataMutex);
+      weatherFailed = true;
+      dataVersion++;
+    }
     if (c == 'F') displayMessage("STRAVA", cfg.athlete, "Fetching your activities", "", false, true);  // sync screen preview
     if (c == 'U') displayMessage("SETUP", devName, "Open the setup page in Chrome and connect over Bluetooth", "", true);  // first-run screen
     if (c == 'C') {  // preview the new-activity card with the latest activity
@@ -542,7 +550,8 @@ void loop() {
   if (n == 2) syncNow();
   if (p == 2) openBleWindow();
 
-  static uint32_t lastDim = 0;  // check right after the clock is set, then every 30 s
+  static uint32_t lastDim = 0, nightVersion = 0;  // right after the clock is set, on new data (sunset times), every 30 s
+  if (dataVersion != nightVersion) nightVersion = dataVersion, lastDim = 0;
   if ((lastDim == 0 || millis() - lastDim > 30000) && timeValid()) {
     lastDim = millis() | 1;
     applyNightDim();

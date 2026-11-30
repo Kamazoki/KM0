@@ -539,7 +539,16 @@ static void renderWeather(LGFX_Sprite* s) {
   place.toUpperCase();
   if (place.length() > 18) place = place.substring(0, 18);
   String sub = place.length() ? place : String(DAYS[lt.tm_wday]) + " " + String(lt.tm_mday) + " " + MONTHS[lt.tm_mon];
-  drawHeader(s, "WEATHER", sub, "");
+  bool stale = weather.valid && time(nullptr) - weather.at > 3600;  // over an hour without a fresh forecast
+  if (stale) {
+    struct tm at;
+    localtime_r(&weather.at, &at);
+    char b[24];
+    snprintf(b, sizeof(b), "UPDATED %02d:%02d", at.tm_hour, at.tm_min);
+    sub = b;
+  }
+  drawHeader(s, "WEATHER", stale ? String("") : sub, "");
+  if (stale) tracked(s, F_S11, sub, M, 41, P.accent, 1);  // stale forecast: say when it's from, in the accent
   if (!weather.valid) {
     wrapCentered(s, F_B16, "Waiting for the forecast", 160, 20, P.dim);
     return;

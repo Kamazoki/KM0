@@ -3,6 +3,8 @@
 #include "app.h"
 #include "net.h"
 
+volatile bool weatherFailed = false;
+
 static float autoLat = NAN, autoLon = NAN;
 static String autoPlace;
 
@@ -48,6 +50,7 @@ void weatherFetch() {
         autoPlace = geo["city"] | "";
       } else {
         Serial.printf("[weather] location lookup failed: %s\n", err.c_str());
+        weatherFailed = true;
         return;
       }
     }
@@ -65,6 +68,7 @@ void weatherFetch() {
   JsonDocument doc;
   if (!getJson(url, doc, err)) {
     Serial.printf("[weather] %s\n", err.c_str());
+    weatherFailed = true;
     return;
   }
   Weather w;
@@ -84,5 +88,6 @@ void weatherFetch() {
   weather = w;
   xSemaphoreGive(dataMutex);
   dataVersion++;
+  weatherFailed = false;
   Serial.printf("[weather] %s %.1f (%.0f/%.0f) code %d\n", place.c_str(), w.now, w.tmin, w.tmax, w.code);
 }
