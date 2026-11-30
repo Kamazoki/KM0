@@ -30,14 +30,14 @@ Pick one of these three ways.
 
 ### B. With esptool (command line)
 
-Download the latest `km0-<version>.bin` from [`docs/firmware/`](../docs/firmware), then:
+Download the latest `km0-<version>.bin` from the [Releases page](https://github.com/Kamazoki/KM0/releases/latest) (also in [`docs/firmware/`](../docs/firmware)), then:
 
 ```bash
 pip install esptool
 ```
 
 ```bash
-esptool.py --chip esp32s3 write_flash 0x0 km0-1.0.0.bin
+esptool.py --chip esp32s3 write_flash 0x0 km0-1.0.1.bin
 ```
 
 This merged image also clears the settings, which is right for a first install. To update a board **and keep its Wi-Fi and Strava link**, use the browser flasher without *Erase*, or option C.
