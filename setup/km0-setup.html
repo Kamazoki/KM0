@@ -194,6 +194,32 @@ footer{color:var(--dim);font-size:13px;font-weight:500;padding:16px 8px 0}
 .dots i{width:2px;height:2px;border-radius:50%;background:var(--sdim);margin-top:1px}
 .dots i.on{width:4px;height:4px;background:var(--sacc);margin-top:0}
 .cap{text-align:center;font-size:13px;color:var(--dim);margin-top:18px}
+/* AMOLED preview: 240 x 536, mirrors the firmware's native AMOLED pages */
+.screen.am{width:240px;height:536px}
+.scr.amo{width:240px;height:536px}
+.scr.amo > *{position:absolute;white-space:nowrap}
+.amo .lab{left:20px;font-size:18px;font-weight:500;letter-spacing:.11em}
+.amo .tag{right:20px;font-size:18px;font-weight:500;letter-spacing:.11em;color:var(--sdim)}
+.amo .sub{left:20px;font-size:16px;letter-spacing:.06em;color:var(--sdim)}
+.amo .u{font-size:18px;font-weight:500;letter-spacing:.11em;color:var(--sdim)}
+.amo .tiny{font-size:15px;letter-spacing:.06em;color:var(--sdim)}
+.amo .rule{left:20px;right:20px;height:1px;background:var(--sfaint)}
+.amo .bar{left:20px;height:3px;background:var(--sacc)}
+.amo .hero{font-weight:300;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.amo .m{font-size:30px;font-variant-numeric:tabular-nums}
+.amo .m small,.amo .v small{font-size:18px;color:var(--sdim)}
+.amo .v{font-size:31px;font-variant-numeric:tabular-nums}
+.amo .arcade .road{background:
+    repeating-linear-gradient(to bottom,#f2f2f0 0 17px,transparent 17px 34px) 17px 0/4px 100% no-repeat,
+    repeating-linear-gradient(to bottom,#f2f2f0 0 17px,transparent 17px 34px) 219px 0/4px 100% no-repeat,
+    repeating-linear-gradient(to bottom,#555 0 25px,transparent 25px 50px) 118px 0/4px 100% no-repeat;
+  animation:roadA .4s linear infinite}
+@keyframes roadA{from{background-position-y:0,0,0}to{background-position-y:34px,34px,50px}}
+.amo .arcade .rider{left:89px;animation:rideA 6s linear infinite}
+@keyframes rideA{from{top:540px;transform:translateX(0)}25%{transform:translateX(20px)}75%{transform:translateX(-20px)}to{top:-140px;transform:translateX(0)}}
+.amo .arcade .hud{padding-top:14px;height:62px;width:100px;font-size:15px;line-height:20px}
+.amo .arcade .hud b{font-size:18px}
+.board-seg{display:flex;justify-content:center;margin:-8px 0 16px}
 .btns{display:flex;gap:8px}
 .btns button{width:38px;height:38px;padding:0;font-size:18px;display:grid;place-items:center;background:var(--field);border-color:var(--field)}
 .btns button:hover{background:var(--line);border-color:var(--line)}
@@ -313,6 +339,7 @@ footer{color:var(--dim);font-size:13px;font-weight:500;padding:16px 8px 0}
 
 <aside class="aside">
   <div class="aside-head"><span class="label">Preview</span><div class="btns"><button class="small quiet" id="prev" title="Previous page">‹</button><button class="small quiet" id="next" title="Next page">›</button></div></div>
+  <div class="board-seg"><div class="seg" id="board"><button data-v="amoled" class="on">AMOLED 1.91″</button><button data-v="lcd">LCD 1.9″</button></div></div>
   <div class="device"><div class="screen" id="screen"><div class="track" id="track"></div><div class="dots" id="pdots" hidden></div></div></div>
   <div class="cap">Sample numbers. Your own appear on the display.</div>
 </aside>
@@ -341,7 +368,7 @@ const state = {
   pages: [{type:"today",sport:"all"},{type:"week",sport:"all"},{type:"month",sport:"all"},{type:"year",sport:"all"},{type:"power",sport:"ride"},{type:"weather",sport:"all"},{type:"arcade",sport:"all"}],
   loc: null,
   power: ["5s","1m","5m","20m","60m"],
-  units: "km", theme: "dark", night: "red", pwin: "30", tz: null
+  units: "km", theme: "dark", night: "red", pwin: "30", board: "amoled", tz: null
 };
 
 // ---------- time zones (IANA -> POSIX) ----------
@@ -447,6 +474,7 @@ async function connect(){
 }
 function applyInfo(m){
   $("conn-text").textContent = `${m.name} · v${m.fw}`;
+  if (m.board === "amoled" || m.board === "lcd"){ state.board = m.board; syncSeg("board", "board"); renderPreview(); }  // preview the connected screen
   const w = m.wifi || {};
   if (w.ssid && !$("ssid").value) $("ssid").value = w.ssid;
   setDot("wifi-dot", w.connected ? "on" : (w.ssid ? "err" : ""));
@@ -716,15 +744,152 @@ function screenHtml(p){
     <div class="a m" style="top:${y(286,288)}px">${s[3]}</div><div class="a m" style="top:${y(286,288)}px;text-align:right">${elev.toLocaleString("en").replace(/,/g," ")}<small style="font-size:12px;color:var(--sdim)"> ${mi?"ft":"m"}</small></div>`;
   return h;
 }
+// ---------- AMOLED preview (240 x 536), mirrors the firmware's aRender* layouts ----------
+const AMW = 240, AMM = 20, AIW = 200;
+const amT = (base, size) => base - Math.round(size * 0.97);          // text top from its baseline
+const amHT = (base, size) => base - Math.round(size * 0.864);        // hero (line-height 1)
+const ae = (cls, style, html = "") => `<div class="${cls}" style="${style}">${html}</div>`;
+const amWidth = (t, size, kind) => [...String(t)].reduce((w, c) =>
+  w + (/[0-9]/.test(c) ? .6 : c === "." || c === "\u00b7" ? .3 : c === " " || c === "\u2009" ? .25 : kind === "caps" ? .6 : .52), 0) * size;
+function amFit(cands, size){ for (const c of cands) if (amWidth(c, size, "caps") + c.length * .5 <= AIW) return c; return cands[cands.length - 1]; }
+function amHeader(lab, sub, tag, prog){
+  return ae("lab", `top:${amT(43,18)}px`, lab) + (tag ? ae("tag", `top:${amT(43,18)}px`, tag) : "")
+    + ae("sub", `top:${amT(68,16)}px`, sub) + ae("rule", "top:82px")
+    + (prog != null ? ae("bar", `top:81px;width:${Math.round(AIW * Math.min(1, Math.max(0, prog)))}px`) : "");
+}
+function amStats(y, l1, v1, l2, v2){
+  // like the device: values step down to 23 px when both won't fit side by side
+  const plain = v => v.replace(/<small>(.*?)<\/small>/g, "|$1|"), w = (v, sz) => plain(v).split("|").reduce((a, part, i) => a + amWidth(part, i % 2 ? 18 : sz), 0);
+  const big = !l2 || w(v1, 30) + w(v2, 30) + 16 <= AIW, sz = big ? 30 : 23, st = big ? "" : `font-size:${sz}px;`;
+  return ae("rule", `top:${y}px`) + ae("tiny", `left:${AMM}px;top:${amT(y+30,15)}px`, l1) + ae("m", `left:${AMM}px;top:${amT(y+66,sz)}px;${st}`, v1)
+    + (l2 ? ae("tiny", `right:${AMM}px;top:${amT(y+30,15)}px;text-align:right`, l2) + ae("m", `right:${AMM}px;top:${amT(y+66,sz)}px;text-align:right;${st}`, v2) : "");
+}
+function amBars(y, h, vals, labels, hi){
+  const n = vals.length, gap = n > 14 ? 3 : 8, bw = (AIW - gap * (n - 1)) / n, mx = Math.max(...vals, 1);
+  return vals.map((v, i) => {
+    const x = AMM + i * (bw + gap), bh = v > 0 ? Math.max(2, Math.round(v / mx * h)) : 1;
+    return ae("", `left:${x}px;top:${y + h - bh}px;width:${bw}px;height:${bh}px;background:${i === hi ? "var(--sacc)" : v > 0 ? "var(--sfg)" : "var(--sfaint)"}`)
+      + (labels ? ae("tiny", `left:${x}px;width:${bw}px;top:${amT(y + h + 24, 15)}px;text-align:center;letter-spacing:0;${i === hi ? "color:var(--sacc)" : ""}`, labels[i]) : "");
+  }).join("");
+}
+function amHero(v, base){
+  const size = [102, 85, 68, 56].find(s => amWidth(v, s) <= AIW + 4) || 56;
+  return ae("hero", `left:${AMM - 4}px;top:${amHT(base, size)}px;font-size:${size}px`, v);
+}
+const amDur = (h, m) => h ? `${h}<small>h</small>${m ? " " + m + "<small>m</small>" : ""}` : `${m}<small>m</small>`;
+const WORD = {all:["ACTIVITY","ACTIVITIES"], ride:["RIDE","RIDES"], run:["RUN","RUNS"], swim:["SWIM","SWIMS"], walk:["WALK","WALKS"]};
+const DAYS = ["SUNDAY","MONDAY","TUESDAY","WEDNESDAY","THURSDAY","FRIDAY","SATURDAY"], DAYS3 = ["SUN","MON","TUE","WED","THU","FRI","SAT"];
+
+function amHtml(p){
+  const now = new Date(), Y = now.getFullYear(), mi = state.units === "mi", div = mi ? 1.609 : 1;
+  const tag = p.type === "power" ? "" : ({all:"",ride:"RIDE",run:"RUN",swim:"SWIM",walk:"WALK"}[p.sport] || "");
+  if (p.type === "arcade"){
+    const rows = [".....w.....",".....w.....",".....w.....",".....w.....","..ggggggg..","..g..w..g..","..g.....g..","...g.o.g...","...gooog...","..ggooogg..","..ggggggg..","..ggggggg..","...ggggg...","...ggggg...","....ggg....","..s.....s..","..s..w..s..","..s..w.....","..s..w.....",".....w.....",".....w.....",".....w....."];
+    const col = {w:"#555",g:"#f2f2f0",o:"#ff641e",s:"#b0b0ac"};
+    let svg = ""; rows.forEach((r, y) => [...r].forEach((c, x) => { if (col[c]) svg += `<rect x="${x}" y="${y}" width="1" height="1" fill="${col[c]}"/>`; }));
+    return `<div class="arcade"><div class="road"></div><svg class="rider" width="62" height="124" viewBox="0 0 11 22" shape-rendering="crispEdges">${svg}</svg>
+      <div class="hud" style="left:20px">YEAR<b>${mi ? "4 875" : "12 661"}</b></div><div class="hud" style="right:20px;text-align:right">TODAY<b>42.3</b></div></div>`;
+  }
+  if (p.type === "weather"){
+    const C = v => mi ? Math.round(v * 9 / 5 + 32) : v;
+    const place = state.loc && state.loc.place ? state.loc.place.toUpperCase() : "YOUR CITY";
+    const temps = [5,5,4,4,4,5,6,7,8,9,10,11,12,12,11,10,9,8,8,7,7,6,6,5].map(C), rain = [0,0,0,0,10,20,30,20,10,0,0,0,0,0,10,20,40,60,50,30,10,0,0,0];
+    const tmin = Math.min(...temps), tmax = Math.max(...temps), tx = i => AMM + i * AIW / 23, ty = t => 336 - (t - tmin) / (tmax - tmin) * 60;
+    const nowH = now.getHours() + now.getMinutes() / 60;
+    return amHeader("WEATHER", esc(place), "", null)
+      + `<svg style="left:20px;top:100px" width="87" height="90" viewBox="0 0 62 64"><g fill="var(--sacc)"><circle cx="40" cy="20" r="11"/></g><g stroke="var(--sacc)" stroke-width="3" stroke-linecap="round">${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<line x1="${40+Math.cos(a)*17}" y1="${20+Math.sin(a)*17}" x2="${40+Math.cos(a)*23}" y2="${20+Math.sin(a)*23}"/>`}).join("")}</g><g fill="var(--sbg)"><circle cx="13" cy="41" r="14"/><circle cx="27" cy="33" r="18"/><circle cx="41" cy="42" r="13"/><rect x="0" y="37" width="56" height="18" rx="9"/></g><g fill="var(--sfg)"><circle cx="13" cy="41" r="11"/><circle cx="27" cy="33" r="15"/><circle cx="41" cy="42" r="10"/><rect x="2" y="40" width="50" height="12" rx="6"/></g></svg>`
+      + ae("hero", `left:118px;top:${amHT(163,68)}px;font-size:68px`, `${C(9)}°`)
+      + ae("u", `left:20px;top:${amT(206,18)}px`, "PARTLY CLOUDY")
+      + ae("tiny", `left:20px;top:${amT(232,15)}px`, `${C(12)}° / ${C(6)}°`) + ae("tiny", `right:20px;top:${amT(232,15)}px;text-align:right`, "RAIN 60%")
+      + ae("rule", "top:250px")
+      + rain.map((r, i) => r ? ae("", `left:${tx(i) - 3}px;top:${378 - r * .4}px;width:6px;height:${r * .4}px;background:var(--sdim)`) : "").join("")
+      + `<svg style="left:0;top:0" width="240" height="536"><polyline fill="none" stroke="var(--sfg)" stroke-width="2" points="${temps.map((t, i) => tx(i) + "," + ty(t)).join(" ")}"/></svg>`
+      + ae("", `left:${Math.round(tx(nowH))}px;top:268px;width:1px;height:110px;background:var(--sacc)`)
+      + [0,6,12,18].map(hh => ae("tiny", `left:${tx(hh) - (hh ? 8 : 0)}px;top:${amT(402,15)}px`, hh)).join("")
+      + ae("rule", "top:418px") + ae("tiny", `left:20px;top:${amT(448,15)}px`, "SUNRISE") + ae("tiny", `right:20px;top:${amT(448,15)}px;text-align:right`, "SUNSET")
+      + ae("m", `left:20px;top:${amT(484,30)}px`, "07:58") + ae("m", `right:20px;top:${amT(484,30)}px;text-align:right`, "16:59")
+      + ae("", "left:20px;top:504px;width:200px;height:2px;background:var(--sfaint)") + ae("", "left:20px;top:503px;width:124px;height:4px;background:var(--sacc)");
+  }
+  if (p.type === "power"){
+    const sel = state.power.slice(0, 6), P = SAMPLE.power, keys = POWER.filter(k => P[k]);
+    const secs = k => parseInt(k) * (k.endsWith("m") ? 60 : 1), lx = k => AMM + (Math.log(secs(k)) - Math.log(5)) / (Math.log(3600) - Math.log(5)) * AIW;
+    const lo = Math.min(...keys.map(k => P[k])), hi = Math.max(...keys.map(k => P[k])), pad = Math.max(20, (hi - lo) * .08);
+    const ly = w => 106 + 132 - (w - (lo - pad)) / ((hi + pad) - (lo - pad)) * 132;
+    const sub = `${state.pwin === "0" ? MONF[now.getMonth()] : state.pwin + " DAYS"} · 9 RIDES`;
+    const rowH = Math.min(48, Math.floor((530 - 288) / Math.max(1, sel.length)));
+    return amHeader("BEST POWER", sub, "", null)
+      + `<svg style="left:0;top:0" width="240" height="536"><polyline fill="none" stroke="var(--sacc)" stroke-width="2" points="${keys.map(k => lx(k) + "," + ly(P[k])).join(" ")}"/>${sel.map(k => `<circle cx="${lx(k)}" cy="${ly(P[k])}" r="3" fill="var(--sfg)"/>`).join("")}</svg>`
+      + ae("tiny", `left:20px;top:${amT(268,15)}px`, "5S") + ae("tiny", `right:20px;top:${amT(268,15)}px;text-align:right`, "60M")
+      + sel.map((k, i) => { const y = 288 + i * rowH, lab = k.slice(0, -1) + (k.endsWith("s") ? " SEC" : " MIN");
+          return (i ? ae("rule", `top:${y}px`) : "") + ae("tiny", `left:20px;top:${amT(y + 32,15)}px`, lab)
+            + ae("v", `right:44px;top:${amT(y + 38,31)}px;text-align:right`, fmt(P[k])) + ae("u", `right:20px;top:${amT(y + 38,18)}px;letter-spacing:0`, "W"); }).join("");
+  }
+  // distance pages
+  const s = SAMPLE[p.type][p.sport] || SAMPLE[p.type].all;
+  const dist = s[0] / div, elev = Math.round(s[4] * (mi ? 3.281 : 1)), n = s[3], word = WORD[p.sport] || WORD.all;
+  const count = `${n} ${n === 1 ? word[0] : word[1]}`, dow = (now.getDay() + 6) % 7;
+  let label, cands, prog;
+  if (p.type === "today"){
+    label = "TODAY"; prog = (now.getHours() * 60 + now.getMinutes()) / 1440;
+    const a = `${DAYS[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]}`, b = `${DAYS3[now.getDay()]} ${now.getDate()} ${MON[now.getMonth()]}`;
+    cands = [`${a} · ${count}`, `${b} · ${count}`, count];
+  } else if (p.type === "week"){
+    label = "THIS WEEK"; prog = (dow + .5) / 7;
+    const a = new Date(now - dow * 864e5), b = new Date(+a + 6 * 864e5), th = new Date(+a + 3 * 864e5);
+    const wk = Math.floor((th - new Date(th.getFullYear(), 0, 1)) / 864e5 / 7) + 1;
+    cands = [`${a.getDate()}${a.getMonth() !== b.getMonth() ? " " + MON[a.getMonth()] : ""} - ${b.getDate()} ${MON[b.getMonth()]} · ${count}`, `WEEK ${wk} · ${count}`, count];
+  } else if (p.type === "month"){
+    label = "THIS MONTH"; prog = now.getDate() / new Date(Y, now.getMonth() + 1, 0).getDate();
+    cands = [`${MONF[now.getMonth()]} ${Y} · ${count}`, `${MONF[now.getMonth()]} · ${count}`, `${MON[now.getMonth()]} · ${count}`, count];
+  } else {
+    label = "THIS YEAR"; const d = Math.floor((now - new Date(Y, 0, 1)) / 864e5) + 1; prog = d / 365;
+    cands = [`DAY ${d} · ${count}`, count];
+  }
+  let h = amHeader(label, amFit(cands, 16), tag, prog) + amHero(fmt(dist), 192)
+    + ae("u", `left:20px;top:${amT(236,18)}px`, mi ? "MILES" : "KILOMETRES");
+  if (p.type === "today"){
+    const list = n >= 3 ? [["08:15","Coffee loop",.57],["12:40","Lunch spin",.27],["17:05","Home",.16]] : [["08:15", p.sport === "run" ? "Easy run" : "Coffee loop", 1]];
+    h += ae("rule", "top:252px") + ae("tiny", `left:20px;top:${amT(282,15)}px`, "ACTIVITIES")
+      + list.map((a, i) => { const b = 318 + i * 34;
+          return ae("tiny", `left:20px;top:${amT(b,15)}px;letter-spacing:0`, a[0]) + ae("", `left:66px;top:${amT(b,16)}px;font-size:16px;color:var(--sfg)`, a[1])
+            + ae("", `right:20px;top:${amT(b,18)}px;font-size:18px;font-variant-numeric:tabular-nums`, fmt(dist * a[2])); }).join("");
+  } else if (p.type === "week"){
+    const shape = [35,0,34,18,51,42,0], tot = shape.reduce((a, b) => a + b, 0);
+    h += amBars(268, 100, shape.map((v, i) => i <= dow ? v / tot * dist : 0), ["M","T","W","T","F","S","S"], dow);
+  } else if (p.type === "month"){
+    const days = new Date(Y, now.getMonth() + 1, 0).getDate(), first = (new Date(Y, now.getMonth(), 1).getDay() + 6) % 7, today = now.getDate() - 1;
+    const km = Array.from({length: days}, (_, d) => d > today ? 0 : [35,0,34,18,51,42,0,28,0,61][d % 10]);
+    const mx = Math.max(...km, 1), cw = AIW / 7;
+    h += ["M","T","W","T","F","S","S"].map((d, c) => ae("tiny", `left:${AMM + c * cw}px;width:${cw}px;top:${amT(272,15)}px;text-align:center;letter-spacing:0`, d)).join("");
+    for (let d = 0; d < days; d++){ const c = (d + first) % 7, r = Math.floor((d + first) / 7), cx = AMM + c * cw + cw / 2, cy = 294 + r * 23;
+      const size = km[d] ? 6 + Math.round(km[d] / mx * 8) : 3, colr = d === today ? "var(--sacc)" : km[d] ? "var(--sfg)" : d < today ? "var(--sfaint)" : "#1a1a1a";
+      h += ae("", `left:${cx - size / 2}px;top:${cy - size / 2}px;width:${size}px;height:${size}px;border-radius:50%;background:${colr}`); }
+  } else {
+    const goal = Math.round(+$("goal").value || 0);
+    let by = 270, bh = 108;
+    if (goal){
+      const done = dist, d = done - goal * prog, status = done >= goal ? "GOAL REACHED" : Math.abs(d) < 1 ? "ON PACE" : d > 0 ? `${fmt(d)} AHEAD` : `${fmt(-d)} BEHIND`;
+      h += ae("", `left:20px;top:252px;width:200px;height:4px;background:var(--sfaint)`) + ae("", `left:20px;top:252px;width:${Math.round(200 * Math.min(1, done / goal))}px;height:4px;background:var(--sfg)`)
+        + ae("", `left:${20 + Math.round(200 * prog) - 1}px;top:246px;width:3px;height:16px;background:var(--sacc)`)
+        + ae("tiny", `left:20px;top:${amT(284,15)}px;color:${done >= goal ? "var(--sacc)" : d >= 0 ? "var(--sfg)" : "var(--sdim)"}`, status)
+        + ae("tiny", `right:20px;top:${amT(284,15)}px;text-align:right`, `OF ${fmt(goal)}`);
+      by = 304; bh = 76;
+    }
+    const shape = [640,720,980,1130,1290,1210,1350,1180,990,1010,870,600], m = now.getMonth(), tot = shape.slice(0, m + 1).reduce((a, b) => a + b, 0);
+    h += amBars(by, bh, shape.map((v, i) => i <= m ? v / tot * dist : 0), ["J","F","M","A","M","J","J","A","S","O","N","D"], m);
+  }
+  return h + amStats(444, "MOVING TIME", amDur(s[1], s[2]), "CLIMB", `${elev.toLocaleString("en").replace(/,/g, " ")}<small> ${mi ? "ft" : "m"}</small>`);
+}
+
 function renderPreview(){
-  const scr = $("screen"); scr.classList.toggle("light", state.theme === "light");
-  const t = $("track"); t.innerHTML = state.pages.map(p => `<div class="scr${p.type==="arcade"?" dark":""}">${screenHtml(p)}</div>`).join("");
+  const scr = $("screen"), am = state.board === "amoled"; scr.classList.toggle("light", state.theme === "light"); scr.classList.toggle("am", am);
+  const t = $("track"); t.innerHTML = state.pages.map(p => `<div class="scr${am ? " amo" : ""}${p.type==="arcade"?" dark":""}">${am ? amHtml(p) : screenHtml(p)}</div>`).join("");
   cur = Math.min(cur, state.pages.length - 1); move(0, true);
 }
 function move(d, instant){
   const n = state.pages.length; cur = (cur + d + n) % n;
   const t = $("track"); if (instant) t.style.transition = "none";
-  t.style.transform = `translateX(${-cur*170}px)`;
+  t.style.transform = `translateX(${-cur*(state.board === "amoled" ? 240 : 170)}px)`;
   if (instant) requestAnimationFrame(() => t.style.transition = "");
   $("pdots").style.visibility = state.pages[cur] && state.pages[cur].type === "arcade" ? "hidden" : "";
   $("pdots").innerHTML = n > 1 ? state.pages.map((_, i) => `<i class="${i===cur?"on":""}"></i>`).join("") : "";
@@ -752,7 +917,7 @@ $("btn-loc-find").onclick = findLoc;
 $("btn-loc-me").onclick = myLoc;
 $("btn-loc-auto").onclick = () => pickLoc(null);
 $("loc-q").addEventListener("keydown", e => { if (e.key === "Enter") findLoc(); });
-seg("units","units"); seg("theme","theme"); seg("night","night"); seg("pwin","pwin");
+seg("units","units"); seg("theme","theme"); seg("night","night"); seg("pwin","pwin"); seg("board","board");
 $("goal").addEventListener("input", renderPreview);
 $("units").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { $("goal-unit").textContent = state.units; }));
 function syncNightRow(){ $("nbri-row").style.display = state.night === "off" ? "none" : ""; }

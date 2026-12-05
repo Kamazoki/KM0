@@ -140,6 +140,11 @@ static void sendInfo() {
   JsonDocument out;
   out["type"] = "info";
   out["fw"] = FW_VERSION;
+#ifdef KM0_AMOLED
+  out["board"] = "amoled";  // lets the setup page preview the right layout
+#else
+  out["board"] = "lcd";
+#endif
   out["name"] = devName;
   JsonObject w = out["wifi"].to<JsonObject>();
   w["ssid"] = cfg.ssid;
