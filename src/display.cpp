@@ -123,9 +123,20 @@ static constexpr float K = 240.0f / 170.0f;
 static const int PW = 170, PH = 320;
 static constexpr float K = 1.0f;
 #endif
-static const int OY = (PH - (int)(H * K + 0.5f)) / 2;  // spare height, split above and below
+// Vertical positions use their own factor so the layout fills the whole height (on the AMOLED,
+// 536/320 = 1.675 vs 1.41 across). Text and shapes keep the K scale, so nothing is stretched:
+// icons and pixel art are drawn around a local anchor (see LocalY) where offsets scale by K.
+static constexpr float KY = (float)PH / H;
+static const int OY = 0;
+static bool localOn = false;
+static float localAnchor = 0;
+static inline float Yf(float v) { return localOn ? localAnchor * KY + (v - localAnchor) * K : v * KY; }
 static inline int X(float v) { return (int)lroundf(v * K); }
-static inline int Y(float v) { return (int)lroundf(v * K) + OY; }
+static inline int Y(float v) { return (int)lroundf(Yf(v)); }
+struct LocalY {  // while alive, y offsets from `anchor` keep the shape's proportions
+  explicit LocalY(float anchor) { localOn = true, localAnchor = anchor; }
+  ~LocalY() { localOn = false; }
+};
 
 // drawing primitives in logical coordinates (edges are rounded, so neighbouring shapes still touch)
 static void gRect(LGFX_Sprite* s, float x, float y, float w, float h, uint16_t c) {
@@ -135,10 +146,10 @@ static void gRect(LGFX_Sprite* s, float x, float y, float w, float h, uint16_t c
 static void gHLine(LGFX_Sprite* s, float x, float y, float w, uint16_t c) { s->drawFastHLine(X(x), Y(y), X(x + w) - X(x), c); }
 static void gCircle(LGFX_Sprite* s, float x, float y, float r, uint16_t c) { s->fillCircle(X(x), Y(y), max(1, X(r)), c); }
 static void gSmoothCircle(LGFX_Sprite* s, float x, float y, float r, uint16_t c) {
-  s->fillSmoothCircle(x * K, y * K + OY, r * K, c);
+  s->fillSmoothCircle(x * K, Yf(y), r * K, c);
 }
 static void gWideLine(LGFX_Sprite* s, float x0, float y0, float x1, float y1, float r, uint16_t c) {
-  s->drawWideLine(x0 * K, y0 * K + OY, x1 * K, y1 * K + OY, r * K, c);
+  s->drawWideLine(x0 * K, Yf(y0), x1 * K, Yf(y1), r * K, c);
 }
 static void gRRect(LGFX_Sprite* s, float x, float y, float w, float h, float r, uint16_t c) {
   s->fillSmoothRoundRect(X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y), X(r), c);
@@ -165,9 +176,20 @@ static void setPalette() {
 }
 
 // ---------- fonts ----------
+#ifdef KM0_AMOLED
+// extra sizes for the bespoke AMOLED pages (physical pixels): label 18, sub 16, tiny 15, body 18,
+// name 26, mid 30, PR 32
+enum FontId { F_BRAND, F_H72, F_H60, F_H48, F_H40, F_V28, F_V22, F_B16, F_L12, F_S11,
+              F_ALAB, F_ASUB, F_ATINY, F_ABODY, F_ANAME, F_AMID, F_APR, F_COUNT };
+static const uint8_t* const FONT_DATA[F_COUNT] = {font_brand,    font_hero72, font_hero60, font_hero48,  font_hero40,
+                                                  font_value28,  font_value22, font_body16, font_label12, font_small11,
+                                                  font_a_label,  font_a_sub,  font_a_tiny, font_a_body,  font_a_name,
+                                                  font_a_mid,    font_a_pr};
+#else
 enum FontId { F_BRAND, F_H72, F_H60, F_H48, F_H40, F_V28, F_V22, F_B16, F_L12, F_S11, F_COUNT };
 static const uint8_t* const FONT_DATA[F_COUNT] = {font_brand, font_hero72, font_hero60, font_hero48, font_hero40, font_value28,
                                                   font_value22, font_body16,  font_label12, font_small11};
+#endif
 static int loaded[2] = {-1, -1};
 
 static void useFont(LGFX_Sprite* s, int id) {
@@ -569,6 +591,7 @@ static void cloud(LGFX_Sprite* s, int cx, int cy, uint16_t c, int grow = 0) {
 }
 
 static void drawWxIcon(LGFX_Sprite* s, int cx, int cy, WxKind k) {
+  LocalY keep(cy);
   switch (k) {
     case WX_SUN: sun(s, cx, cy, 14); break;
     case WX_PARTLY:
@@ -692,6 +715,7 @@ static uint8_t const* pixGlyph(char c) {
 }
 
 static int pixText(LGFX_Sprite* s, const char* t, int x, int y, int sc, uint16_t c, bool right = false) {
+  LocalY keep(y);
   int w = strlen(t) * 4 * sc - sc;
   if (right) x -= w;
   for (const char* p = t; *p; p++, x += 4 * sc) {
@@ -706,6 +730,7 @@ static int pixText(LGFX_Sprite* s, const char* t, int x, int y, int sc, uint16_t
 // Draws the pixel rider at (rx, ry), sc screen pixels per sprite pixel; frame 0/1 = pedal stroke.
 static void drawPixelRider(LGFX_Sprite* s, int rx, int ry, int sc, int frame, uint16_t tyre, uint16_t body,
                            uint16_t helmet, uint16_t legs) {
+  LocalY keep(ry);
   for (int r = 0; r < 22; r++) {
     const char* row = r < 15 ? RIDER_TOP[r] : RIDER_LEGS[frame][r - 15];
     for (int c = 0; c < 11; c++) {
@@ -727,7 +752,7 @@ static void renderArcade(LGFX_Sprite* s, const PageDef& pg) {
   const uint16_t grey = lcd.color565(0x55, 0x55, 0x55), orange = lcd.color565(0xFF, 0x64, 0x1E);
   s->fillSprite(black);
   uint32_t t = millis();
-  const float top = -OY / K, bot = H + OY / K;  // the full physical height, in logical units
+  const float top = 0, bot = H;  // the layout already spans the full physical height
 
   // road: dashed edges + centre line scrolling down = riding up
   int off = (t / 16) % 24;
@@ -781,6 +806,8 @@ void displayShowCard(const Act& a, int count) {
   cardOn = true;
 }
 
+uint32_t displayCardAge() { return cardOn ? millis() - cardStart : UINT32_MAX; }  // ms since the card appeared
+
 bool displayCardActive() {
   if (cardOn && millis() - cardStart > CARD_MS) cardOn = false;
   return cardOn;
@@ -831,12 +858,489 @@ static void drawCard(LGFX_Sprite* s) {
   if (card.prs) tracked(s, F_S11, String(card.prs) + (card.prs == 1 ? " PR" : " PRS"), W - M, y0 + 146, P.accent, 1, 1);
 }
 
+#ifdef KM0_AMOLED
+// ---------- bespoke AMOLED pages ----------
+// Drawn natively in AMOLED pixels (240 x 536, 20 px margins), following design/amoled-mockups.html.
+// Same language as the LCD pages, plus one more layer of information per page.
+static const int AM = 20, AIW = PW - 2 * AM;
+static const int A_STATS_Y = 444;  // moving time / climb: same place, bottom-aligned, on every distance page
+
+static void ptext(LGFX_Sprite* s, int font, const String& t, int x, int base, uint16_t c,
+                  textdatum_t d = textdatum_t::baseline_left) {
+  useFont(s, font);
+  s->setTextColor(c);
+  s->setTextDatum(d);
+  s->drawString(t, x, base);
+}
+static int pW(LGFX_Sprite* s, int font, const String& t) {
+  useFont(s, font);
+  return s->textWidth(t);
+}
+static int ptrW(LGFX_Sprite* s, int font, const String& t, int track) {
+  useFont(s, font);
+  auto g = glyphs(t);
+  int w = 0;
+  for (size_t i = 0; i < g.size(); i++) w += s->textWidth(g[i]) + (i + 1 < g.size() ? track : 0);
+  return w;
+}
+static void ptr(LGFX_Sprite* s, int font, const String& t, int x, int base, uint16_t c, int track, int align = 0) {
+  int w = ptrW(s, font, t, track);
+  if (align == 1) x -= w;
+  if (align == 2) x -= w / 2;
+  s->setTextColor(c);
+  s->setTextDatum(textdatum_t::baseline_left);
+  for (auto& g : glyphs(t)) {
+    s->drawString(g, x, base);
+    x += s->textWidth(g) + track;
+  }
+}
+static String pfit(LGFX_Sprite* s, int font, String t, int maxW) {
+  if (pW(s, font, t) <= maxW) return t;
+  while (t.length() > 1 && pW(s, font, t + "...") > maxW) t.remove(t.length() - 1);
+  t.trim();
+  return t + "...";
+}
+static int pHero(LGFX_Sprite* s, const String& v, int maxW) {  // 102, 85, 68, 56 px
+  for (int f : {F_H72, F_H60, F_H48, F_H40})
+    if (pW(s, f, v) <= maxW) return f;
+  return F_H40;
+}
+static String countWord(int n, uint8_t sport) {
+  static const char* one[SP_COUNT] = {"ACTIVITY", "RIDE", "RUN", "SWIM", "WALK"};
+  static const char* many[SP_COUNT] = {"ACTIVITIES", "RIDES", "RUNS", "SWIMS", "WALKS"};
+  return String(n) + " " + (n == 1 ? one[sport] : many[sport]);
+}
+
+// first of the candidates that fits the width (letter-spaced), else the last one, tighter
+static String aFit(LGFX_Sprite* s, int font, const std::vector<String>& cands, int maxW, int& track) {
+  for (auto& c : cands)
+    for (int t : {1, 0})
+      if (ptrW(s, font, c, t) <= maxW) return track = t, c;
+  track = 0;
+  return cands.back();
+}
+
+// header: label + tag (or sync status), sub, rule with the period progress
+static void aHeader(LGFX_Sprite* s, const String& label, const String& sub, const String& tag, float prog,
+                    uint16_t subColor = 0) {
+  ptr(s, F_ALAB, label, AM, 43, P.fg, 2);
+  const char* st = nullptr;
+  switch (syncState) {
+    case SYNC_OFFLINE: st = "OFFLINE"; break;
+    case SYNC_AUTH: st = "RELINK"; break;
+    case SYNC_ERROR: st = "ERROR"; break;
+    case SYNC_RATE: st = "LIMIT"; break;
+    default: break;
+  }
+  String right = st ? String(st) : tag;
+  if (right.length() && ptrW(s, F_ALAB, label, 2) + 12 + ptrW(s, F_ALAB, right, 2) <= AIW)
+    ptr(s, F_ALAB, right, PW - AM, 43, st ? P.accent : P.dim, 2, 1);
+  if (syncState == SYNC_RUNNING) s->fillSmoothCircle(PW - 8, 8, 3, P.accent);
+  std::vector<String> cands;  // "A | B | C" = variants, longest first
+  for (int i = 0, j; i <= (int)sub.length(); i = j + 1) {
+    j = sub.indexOf('|', i);
+    if (j < 0) j = sub.length();
+    String c = sub.substring(i, j);
+    c.trim();
+    cands.push_back(c);
+  }
+  int track;
+  String fit = aFit(s, F_ASUB, cands, AIW, track);
+  ptr(s, F_ASUB, fit, AM, 68, subColor ? subColor : P.dim, track);
+  s->drawFastHLine(AM, 82, AIW, P.faint);
+  if (prog >= 0) s->fillRect(AM, 81, (int)roundf(AIW * constrain(prog, 0.0f, 1.0f)), 3, P.accent);
+}
+
+// value with small dim units, e.g. "1h 46m" or "412 m"; returns the width
+struct Piece {
+  String t;
+  bool unit;
+};
+static int pieces(LGFX_Sprite* s, const std::vector<Piece>& ps, int x, int base, int align, int numFont = F_AMID,
+                  int unitFont = F_ABODY) {
+  int w = 0;
+  for (auto& p : ps) w += pW(s, p.unit ? unitFont : numFont, p.t);
+  if (align == 1) x -= w;
+  for (auto& p : ps) {
+    int f = p.unit ? unitFont : numFont;
+    ptext(s, f, p.t, x, base, p.unit ? P.dim : P.fg);
+    x += pW(s, f, p.t);
+  }
+  return w;
+}
+static std::vector<Piece> durPieces(int32_t secs) {
+  int h = secs / 3600, m = (secs % 3600) / 60;
+  std::vector<Piece> ps;
+  if (h > 0) ps.push_back({String(h), false}), ps.push_back({"h", true});
+  if (h < 100) {
+    char b[4];
+    snprintf(b, sizeof(b), h > 0 ? "%02d" : "%d", m);
+    if (h > 0) ps.push_back({" ", true});
+    ps.push_back({b, false}), ps.push_back({"m", true});
+  }
+  return ps;
+}
+static std::vector<Piece> climbPieces(float metres) {
+  float e = cfg.miles ? metres * 3.28084f : metres;
+  return {{thousands(lroundf(e)), false}, {cfg.miles ? " ft" : " m", true}};
+}
+// two columns under a rule: label (tiny) over value
+static void aStats(LGFX_Sprite* s, int y, const char* l1, const std::vector<Piece>& v1, const char* l2,
+                   const std::vector<Piece>& v2) {
+  s->drawFastHLine(AM, y, AIW, P.faint);
+  auto width = [&](const std::vector<Piece>& v, int nf) {
+    int w = 0;
+    for (auto& p : v) w += pW(s, p.unit ? F_ABODY : nf, p.t);
+    return w;
+  };
+  int nf = F_AMID;  // 30 px, or 23 px when both values don't fit side by side
+  if (l2 && width(v1, nf) + width(v2, nf) + 16 > AIW) nf = F_B16;
+  ptr(s, F_ATINY, l1, AM, y + 30, P.dim, 1);
+  pieces(s, v1, AM, y + 66, 0, nf);
+  if (l2) {
+    ptr(s, F_ATINY, l2, PW - AM, y + 30, P.dim, 1, 1);
+    pieces(s, v2, PW - AM, y + 66, 1, nf);
+  }
+}
+// bar chart: one bar per value, labels under, one highlighted
+static void aBars(LGFX_Sprite* s, int y, int h, const float* vals, int n, const char* const* labels, int hi) {
+  int gap = n > 14 ? 3 : 8;
+  float bw = (AIW - gap * (n - 1)) / (float)n, mx = 0;
+  for (int i = 0; i < n; i++) mx = max(mx, vals[i]);
+  if (mx <= 0) mx = 1;
+  for (int i = 0; i < n; i++) {
+    int x0 = AM + (int)roundf(i * (bw + gap)), x1 = AM + (int)roundf(i * (bw + gap) + bw);
+    int bh = vals[i] > 0 ? max(2, (int)roundf(vals[i] / mx * h)) : 1;
+    uint16_t c = i == hi ? P.accent : vals[i] > 0 ? P.fg : P.faint;
+    s->fillRect(x0, y + h - bh, x1 - x0, bh, c);
+    if (labels) ptr(s, F_ATINY, labels[i], (x0 + x1) / 2, y + h + 24, i == hi ? P.accent : P.dim, 0, 2);
+  }
+}
+
+static void aRenderDistance(LGFX_Sprite* s, const PageDef& pg) {
+  struct tm lt;
+  int64_t now = localNaiveNow(&lt);
+  int y = lt.tm_year + 1900;
+  int64_t todayD = daysFromCivil(y, lt.tm_mon + 1, lt.tm_mday);
+  int64_t fromD;
+  float prog;
+  String label, sub;
+  if (pg.type == PG_TODAY) {
+    fromD = todayD;
+    label = "TODAY";
+    sub = String(DAYS[lt.tm_wday]) + " " + String(lt.tm_mday) + " " + MONTHS[lt.tm_mon];
+    prog = (now - fromD * 86400) / 86400.0f;
+  } else if (pg.type == PG_WEEK) {
+    fromD = todayD - (lt.tm_wday + 6) % 7;
+    int y0, y1;
+    unsigned m0, d0, m1, d1;
+    civilFromDays(fromD, y0, m0, d0);
+    civilFromDays(fromD + 6, y1, m1, d1);
+    label = "THIS WEEK";
+    sub = String(d0) + (m0 != m1 ? String(" ") + MONTHS[m0 - 1] : "") + " - " + String(d1) + " " + MONTHS[m1 - 1];
+    prog = (now - fromD * 86400) / (7.0f * 86400);
+  } else if (pg.type == PG_MONTH) {
+    fromD = daysFromCivil(y, lt.tm_mon + 1, 1);
+    int64_t nextD = lt.tm_mon == 11 ? daysFromCivil(y + 1, 1, 1) : daysFromCivil(y, lt.tm_mon + 2, 1);
+    label = "THIS MONTH";
+    sub = String(MONTHS_FULL[lt.tm_mon]) + " " + String(y);
+    prog = (now - fromD * 86400) / (float)((nextD - fromD) * 86400);
+  } else {
+    fromD = daysFromCivil(y, 1, 1);
+    int64_t nextD = daysFromCivil(y + 1, 1, 1);
+    label = "THIS YEAR";
+    sub = "DAY " + String((int)(todayD - fromD + 1));
+    prog = (now - fromD * 86400) / (float)((nextD - fromD) * 86400);
+  }
+  Totals t = totals(fromD * 86400, pg.sport);
+  // shorter fallbacks if the count doesn't fit: "SAT 5 DEC", "WEEK 49", "DECEMBER"
+  String alt = sub;
+  if (pg.type == PG_TODAY) alt = String(DAYS3[lt.tm_wday]) + " " + String(lt.tm_mday) + " " + MONTHS[lt.tm_mon];
+  if (pg.type == PG_WEEK) {
+    int64_t th = fromD + 3;  // ISO week: the week's Thursday decides the year
+    int ty;
+    unsigned tm_, td;
+    civilFromDays(th, ty, tm_, td);
+    alt = "WEEK " + String((int)((th - daysFromCivil(ty, 1, 1)) / 7 + 1));
+  }
+  if (pg.type == PG_MONTH) alt = MONTHS_FULL[lt.tm_mon];
+  String alt2 = pg.type == PG_MONTH ? String(MONTHS[lt.tm_mon]) : alt;  // "DEC"
+  if (t.count) {
+    String n = String(" \xC2\xB7 ") + countWord(t.count, pg.sport);
+    sub = sub + n + " | " + alt + n + " | " + alt2 + n + " | " + countWord(t.count, pg.sport);
+  }
+  aHeader(s, label, sub, SPORT_NAMES[pg.sport], prog);
+
+  float div = cfg.miles ? 1609.344f : 1000.0f;
+  String v = fmtDistance(t.dist);
+  ptext(s, pHero(s, v, AIW + 4), v, AM - 4, 192, P.fg);
+  ptr(s, F_ALAB, cfg.miles ? "MILES" : "KILOMETRES", AM, 236, P.dim, 2);
+  auto inPage = [&](const Act& a) { return a.localTs >= fromD * 86400 && (pg.sport == SP_ALL || a.sport == pg.sport); };
+
+  if (pg.type == PG_TODAY) {  // today's activities, newest first
+    s->drawFastHLine(AM, 252, AIW, P.faint);
+    ptr(s, F_ATINY, "ACTIVITIES", AM, 282, P.dim, 1);
+    std::vector<const Act*> list;
+    for (auto& a : data.acts)
+      if (inPage(a)) list.push_back(&a);
+    std::sort(list.begin(), list.end(), [](const Act* a, const Act* b) { return a->localTs > b->localTs; });
+    if (list.empty()) ptr(s, F_ABODY, "Nothing yet today", AM, 318, P.dim, 0);
+    for (size_t i = 0; i < list.size() && i < 3; i++) {
+      const Act* a = list[i];
+      int base = 318 + i * 34, secs = (int)(a->localTs % 86400);
+      char hm[8];
+      snprintf(hm, sizeof(hm), "%02d:%02d", secs / 3600, (secs / 60) % 60);
+      ptr(s, F_ATINY, hm, AM, base, P.dim, 0);
+      int nx = AM + ptrW(s, F_ATINY, hm, 0) + 10;
+      String km = fmtDistance(a->dist);
+      int dw = pW(s, F_ABODY, km);
+      ptext(s, F_ABODY, km, PW - AM, base, P.fg, textdatum_t::baseline_right);
+      ptext(s, F_ASUB, pfit(s, F_ASUB, a->name, PW - AM - dw - 10 - nx), nx, base, P.fg);
+    }
+    aStats(s, A_STATS_Y, "MOVING TIME", durPieces(t.secs), "CLIMB", climbPieces(t.elev));
+    return;
+  }
+
+  if (pg.type == PG_WEEK) {  // a bar per day, Monday to Sunday
+    float vals[7] = {0};
+    for (auto& a : data.acts)
+      if (inPage(a)) {
+        int d = (int)(a.localTs / 86400 - fromD);
+        if (d >= 0 && d < 7) vals[d] += a.dist / div;
+      }
+    static const char* const L[7] = {"M", "T", "W", "T", "F", "S", "S"};
+    aBars(s, 268, 100, vals, 7, L, (int)(todayD - fromD));
+    aStats(s, A_STATS_Y, "MOVING TIME", durPieces(t.secs), "CLIMB", climbPieces(t.elev));
+    return;
+  }
+
+  if (pg.type == PG_MONTH) {  // a calendar of dots, bigger for longer days
+    unsigned ny = 0, nm = 0, nd = 0;
+    int yy;
+    civilFromDays(fromD, yy, ny, nd);
+    int64_t nextD = lt.tm_mon == 11 ? daysFromCivil(y + 1, 1, 1) : daysFromCivil(y, lt.tm_mon + 2, 1);
+    int days = (int)(nextD - fromD), first = (int)((fromD % 7 + 10) % 7);  // Monday = 0 (1970-01-01 was a Thursday)
+    (void)nm;
+    float km[31] = {0}, mx = 0;
+    for (auto& a : data.acts)
+      if (inPage(a)) {
+        int d = (int)(a.localTs / 86400 - fromD);
+        if (d >= 0 && d < 31) km[d] += a.dist / div;
+      }
+    for (int d = 0; d < days; d++) mx = max(mx, km[d]);
+    static const char* const L[7] = {"M", "T", "W", "T", "F", "S", "S"};
+    float cw = AIW / 7.0f;
+    for (int c = 0; c < 7; c++) ptr(s, F_ATINY, L[c], AM + (int)(c * cw + cw / 2), 272, P.dim, 0, 2);
+    int today = (int)(todayD - fromD);
+    uint16_t future = lcd.color565(0x1A, 0x1A, 0x1A);
+    for (int d = 0; d < days; d++) {
+      int c = (d + first) % 7, r = (d + first) / 7;
+      float cx = AM + c * cw + cw / 2, cy = 294 + r * 23;
+      float r0 = km[d] > 0 ? (6 + roundf(km[d] / (mx > 0 ? mx : 1) * 8)) / 2.0f : 1.5f;
+      uint16_t col = d == today ? P.accent : km[d] > 0 ? P.fg : d < today ? P.faint : future;
+      s->fillSmoothCircle(cx, cy, r0, col);
+    }
+    aStats(s, A_STATS_Y, "MOVING TIME", durPieces(t.secs), "CLIMB", climbPieces(t.elev));
+    return;
+  }
+
+  // year: goal pace (if set), then a bar per month
+  int barsY = 270, barsH = 108;
+  if (cfg.yearGoal > 0) {
+    float done = t.dist / div, goal = cfg.yearGoal;
+    s->fillRect(AM, 252, AIW, 4, P.faint);
+    s->fillRect(AM, 252, (int)roundf(AIW * constrain(done / goal, 0.0f, 1.0f)), 4, P.fg);
+    int tick = AM + (int)roundf(AIW * constrain(prog, 0.0f, 1.0f));
+    s->fillRect(constrain(tick - 1, AM, AM + AIW - 3), 246, 3, 16, P.accent);
+    float diff = done - goal * constrain(prog, 0.0f, 1.0f);
+    String status;
+    uint16_t col = P.dim;
+    if (done >= goal) status = "GOAL REACHED", col = P.accent;
+    else if (fabsf(diff) < 1) status = "ON PACE", col = P.fg;
+    else if (diff > 0) status = thousands(lroundf(diff)) + " AHEAD", col = P.fg;
+    else status = thousands(lroundf(-diff)) + " BEHIND";
+    ptr(s, F_ATINY, status, AM, 284, col, 1);
+    ptr(s, F_ATINY, "OF " + thousands(cfg.yearGoal), PW - AM, 284, P.dim, 1, 1);
+    barsY = 304, barsH = 76;
+  }
+  float vals[12] = {0};
+  for (auto& a : data.acts)
+    if (inPage(a)) {
+      int yy;
+      unsigned m, d;
+      civilFromDays(a.localTs / 86400, yy, m, d);
+      if (m >= 1 && m <= 12) vals[m - 1] += a.dist / div;
+    }
+  static const char* const ML[12] = {"J", "F", "M", "A", "M", "J", "J", "A", "S", "O", "N", "D"};
+  aBars(s, barsY, barsH, vals, 12, ML, lt.tm_mon);
+  aStats(s, A_STATS_Y, "MOVING TIME", durPieces(t.secs), "CLIMB", climbPieces(t.elev));
+}
+
+static void aRenderPower(LGFX_Sprite* s) {
+  struct tm lt;
+  localNaiveNow(&lt);
+  String sub = cfg.powerDays ? String(cfg.powerDays) + " DAYS" : String(MONTHS_FULL[lt.tm_mon]);
+  if (data.powerRides) sub += String(" \xC2\xB7 ") + countWord(data.powerRides, SP_RIDE);
+  aHeader(s, "BEST POWER", sub, "", -1);
+
+  std::vector<int> idx;
+  for (int k = 0; k < N_POWER; k++)
+    if (cfg.powerMask & (1 << k)) idx.push_back(k);
+  if (idx.size() > 6) idx.resize(6);
+
+  // the curve: every duration we have, on a log time axis, selected ones dotted
+  int lo = 9999, hi = 0;
+  for (int k = 0; k < N_POWER; k++)
+    if (data.power[k]) lo = min(lo, (int)data.power[k]), hi = max(hi, (int)data.power[k]);
+  const float top = 106, h = 132;
+  if (hi > 0) {
+    float pad = max(20.0f, (hi - lo) * 0.08f), a = lo - pad, b = hi + pad;
+    auto px = [](int k) { return AM + (logf(POWER_SECS[k]) - logf(5)) / (logf(3600) - logf(5)) * AIW; };
+    auto py = [&](int w) { return top + h - (w - a) / (b - a) * h; };
+    int prev = -1;
+    for (int k = 0; k < N_POWER; k++) {
+      if (!data.power[k]) continue;
+      if (prev >= 0) s->drawWideLine(px(prev), py(data.power[prev]), px(k), py(data.power[k]), 1.0f, P.accent);
+      prev = k;
+    }
+    for (int k : idx)
+      if (data.power[k]) s->fillSmoothCircle(px(k), py(data.power[k]), 3, P.fg);
+    ptr(s, F_ATINY, "5S", AM, 268, P.dim, 1);
+    ptr(s, F_ATINY, "60M", PW - AM, 268, P.dim, 1, 1);
+  } else {
+    String msg = cfg.powerDays ? "No power-meter rides in the last " + String(cfg.powerDays) + " days"
+                               : String("No power data yet this month");
+    useFont(s, F_ASUB);
+    ptext(s, F_ASUB, pfit(s, F_ASUB, msg, AIW), PW / 2, 180, P.dim, textdatum_t::baseline_center);
+  }
+
+  if (idx.empty()) return;
+  int y0 = 288, rowH = min(48, (530 - y0) / (int)idx.size());
+  for (size_t i = 0; i < idx.size(); i++) {
+    int k = idx[i], y = y0 + i * rowH;
+    if (i) s->drawFastHLine(AM, y, AIW, P.faint);
+    String lab = POWER_LABELS[k];
+    lab.toUpperCase();
+    String num = lab.substring(0, lab.length() - 1), unit = lab.endsWith("S") ? " SEC" : " MIN";
+    ptr(s, F_ATINY, num + unit, AM, y + 32, P.dim, 1);
+    uint16_t w = data.power[k];
+    ptr(s, F_ALAB, "W", PW - AM, y + 38, P.dim, 0, 1);
+    ptext(s, F_V22, w ? thousands(w) : String("\xE2\x80\x94"), PW - 44, y + 38, P.fg, textdatum_t::baseline_right);
+  }
+}
+
+static void aRenderWeather(LGFX_Sprite* s) {
+  struct tm lt;
+  localNaiveNow(&lt);
+  String place = weather.place;
+  place.toUpperCase();
+  String sub = place.length() ? place : String(DAYS[lt.tm_wday]) + " " + String(lt.tm_mday) + " " + MONTHS[lt.tm_mon];
+  bool stale = weather.valid && time(nullptr) - weather.at > 3600;
+  if (stale) {
+    struct tm at;
+    localtime_r(&weather.at, &at);
+    char b[24];
+    snprintf(b, sizeof(b), "UPDATED %02d:%02d", at.tm_hour, at.tm_min);
+    sub = b;
+  }
+  aHeader(s, "WEATHER", sub, "", -1, stale ? P.accent : 0);
+  if (!weather.valid) {
+    ptext(s, F_ABODY, "Waiting for the forecast", PW / 2, 200, P.dim, textdatum_t::baseline_center);
+    return;
+  }
+  drawWxIcon(s, 42, 81, wxKind(weather.code));  // logical coords: centred around (60, 135) on the panel
+  ptext(s, F_H48, deg(weather.now), 118, 163, P.fg);
+  ptr(s, F_ALAB, wxName(weather.code), AM, 206, P.dim, 2);
+  ptr(s, F_ATINY, deg(weather.tmax) + " / " + deg(weather.tmin), AM, 232, P.dim, 1);
+  ptr(s, F_ATINY, "RAIN " + String(weather.precip) + "%", PW - AM, 232, P.dim, 1, 1);
+  s->drawFastHLine(AM, 250, AIW, P.faint);
+
+  // the day by the hour: temperature line, rain chances as bars, "now" in the accent
+  if (weather.hourly) {
+    float tmin = 1e9, tmax = -1e9;
+    for (int i = 0; i < 24; i++) tmin = min(tmin, weather.hourT[i]), tmax = max(tmax, weather.hourT[i]);
+    if (tmax - tmin < 2) tmax = tmin + 2;
+    auto tx = [](float i) { return AM + i * AIW / 23.0f; };
+    auto ty = [&](float t) { return 336 - (t - tmin) / (tmax - tmin) * 60; };
+    for (int i = 0; i < 24; i++)
+      if (weather.hourP[i]) {
+        int bh = max(1, (int)roundf(weather.hourP[i] * 0.4f));
+        s->fillRect((int)tx(i) - 3, 378 - bh, 6, bh, P.dim);
+      }
+    for (int i = 1; i < 24; i++) s->drawWideLine(tx(i - 1), ty(weather.hourT[i - 1]), tx(i), ty(weather.hourT[i]), 1.0f, P.fg);
+    float nowH = lt.tm_hour + lt.tm_min / 60.0f;
+    s->drawFastVLine((int)roundf(tx(nowH)), 268, 110, P.accent);
+    for (int hh : {0, 6, 12, 18}) ptr(s, F_ATINY, String(hh), (int)tx(hh), 402, P.dim, 0, hh ? 2 : 0);
+  }
+
+  s->drawFastHLine(AM, 418, AIW, P.faint);
+  ptr(s, F_ATINY, "SUNRISE", AM, 448, P.dim, 1);
+  ptr(s, F_ATINY, "SUNSET", PW - AM, 448, P.dim, 1, 1);
+  if (weather.sunrise >= 0) ptext(s, F_AMID, hhmm(weather.sunrise), AM, 484, P.fg);
+  if (weather.sunset >= 0) ptext(s, F_AMID, hhmm(weather.sunset), PW - AM, 484, P.fg, textdatum_t::baseline_right);
+  int nowMin = lt.tm_hour * 60 + lt.tm_min;
+  float f = 0;
+  if (weather.sunrise >= 0 && weather.sunset > weather.sunrise)
+    f = constrain((nowMin - weather.sunrise) / (float)(weather.sunset - weather.sunrise), 0.0f, 1.0f);
+  s->fillRect(AM, 504, AIW, 2, P.faint);
+  if (f > 0) s->fillRect(AM, 503, (int)roundf(AIW * f), 4, P.accent);
+}
+
+// new activity: takes the whole screen, sliding up from the bottom
+static void aDrawCard(LGFX_Sprite* s) {
+  uint32_t t = millis() - cardStart;
+  float k = 1;
+  if (t < CARD_ANIM) k = (float)t / CARD_ANIM;
+  else if (t > CARD_MS - CARD_ANIM) k = (float)(CARD_MS - t) / CARD_ANIM;
+  k = 1 - (1 - k) * (1 - k) * (1 - k);
+  int o = PH - (int)roundf(PH * k);  // offset of the card's top edge
+  s->fillRect(0, o, PW, PH - o, P.bg);
+  s->fillRect(0, o, PW, 4, P.accent);
+
+  int64_t days = card.localTs / 86400;
+  int wd = (int)((days % 7 + 11) % 7), secs = (int)(card.localTs % 86400);
+  char when[24];
+  snprintf(when, sizeof(when), "%s %02d:%02d", DAYS3[wd], secs / 3600, (secs / 60) % 60);
+  ptr(s, F_ALAB, CARD_SPORT[card.sport < SP_COUNT ? card.sport : 0], AM, o + 52, P.accent, 2);
+  ptr(s, F_ATINY, cardMore > 0 ? "+" + String(cardMore) : String(when), PW - AM, o + 52, P.dim, 1, 1);
+  ptext(s, F_ANAME, pfit(s, F_ANAME, card.name, AIW), AM, o + 92, P.fg);
+
+  String d = fmtDistance(card.dist);
+  ptext(s, pHero(s, d, AIW + 4), d, AM - 4, o + 210, P.fg);
+  ptr(s, F_ALAB, cfg.miles ? "MILES" : "KILOMETRES", AM, o + 250, P.dim, 2);
+
+  aStats(s, o + 266, "MOVING TIME", durPieces(card.moving), "CLIMB", climbPieces(card.elev));
+  float spd = card.moving > 0 ? card.dist / card.moving * (cfg.miles ? 2.23694f : 3.6f) : 0;
+  char sb[12];
+  snprintf(sb, sizeof(sb), "%.1f", spd);
+  std::vector<Piece> sp = {{sb, false}, {cfg.miles ? " mph" : " km/h", true}};
+  if (card.avgWatts)
+    aStats(s, o + 346, "AVG SPEED", sp, "AVG POWER", {{String(card.avgWatts), false}, {" W", true}});
+  else
+    aStats(s, o + 346, "AVG SPEED", sp, nullptr, {});
+
+  if (card.prs) {
+    s->drawFastHLine(AM, o + 434, AIW, P.faint);
+    ptext(s, F_APR, String(card.prs) + (card.prs == 1 ? " PR" : " PRs"), AM, o + 480, P.accent);
+    ptr(s, F_ATINY, card.prs == 1 ? "NEW PERSONAL RECORD" : "NEW PERSONAL RECORDS", AM, o + 512, P.dim, 1);
+  }
+}
+#endif
+
 static void render(LGFX_Sprite* s, int index) {
   s->fillSprite(P.bg);
   if (cfg.pages.empty()) return;
   index = index % cfg.pages.size();
   const PageDef& pg = cfg.pages[index];
   xSemaphoreTake(dataMutex, portMAX_DELAY);
+#ifdef KM0_AMOLED
+  if (pg.type == PG_POWER) aRenderPower(s);
+  else if (pg.type == PG_WEATHER) aRenderWeather(s);
+  else if (pg.type == PG_ARCADE) renderArcade(s, pg);
+  else aRenderDistance(s, pg);
+  xSemaphoreGive(dataMutex);
+  if (displayCardActive()) aDrawCard(s);
+#else
   if (pg.type == PG_POWER) renderPower(s);
   else if (pg.type == PG_WEATHER) renderWeather(s);
   else if (pg.type == PG_ARCADE) renderArcade(s, pg);
@@ -844,6 +1348,7 @@ static void render(LGFX_Sprite* s, int index) {
   xSemaphoreGive(dataMutex);
   if (pg.type != PG_ARCADE) drawDots(s, index);
   if (displayCardActive()) drawCard(s);
+#endif
 }
 
 // ---------- public ----------

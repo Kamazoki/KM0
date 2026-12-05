@@ -20,4 +20,5 @@ bool displayNight(bool on);    // red night skin; true if it changed (caller red
 void displayLinkBar(bool on);  // bottom accent bar (Bluetooth setup connected)
 bool displayIsAnimated(int index);
 void displayShowCard(const Act& a, int count);  // slide-up "new activity" card
-bool displayCardActive();  // page needs continuous frames
+bool displayCardActive();
+uint32_t displayCardAge();  // ms since the new-activity card appeared, UINT32_MAX when none  // page needs continuous frames

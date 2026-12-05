@@ -100,6 +100,12 @@ Click **Save to display**. Done: you can close the page.
 
 ## The pages
 
+On the **AMOLED**:
+
+![The pages on the AMOLED](img/amoled/gallery.png)
+
+On the **LCD**:
+
 | | | | |
 |:-:|:-:|:-:|:-:|
 | <img src="img/today.png" width="150"><br>Today | <img src="img/week.png" width="150"><br>This week | <img src="img/month.png" width="150"><br>This month | <img src="img/year.png" width="150"><br>This year (+ goal) |

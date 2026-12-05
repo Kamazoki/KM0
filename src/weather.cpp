@@ -63,7 +63,7 @@ void weatherFetch() {
   snprintf(url, sizeof(url),
            "https://api.open-meteo.com/v1/forecast?latitude=%.4f&longitude=%.4f"
            "&current=temperature_2m&daily=weather_code,temperature_2m_max,temperature_2m_min,sunrise,sunset,"
-           "precipitation_probability_max&timezone=auto&forecast_days=1%s",
+           "precipitation_probability_max&hourly=temperature_2m,precipitation_probability&timezone=auto&forecast_days=1%s",
            lat, lon, cfg.miles ? "&temperature_unit=fahrenheit" : "");
   JsonDocument doc;
   if (!getJson(url, doc, err)) {
@@ -80,6 +80,14 @@ void weatherFetch() {
   w.precip = d["precipitation_probability_max"][0] | 0;
   w.sunrise = minutesOf(d["sunrise"][0]);
   w.sunset = minutesOf(d["sunset"][0]);
+  JsonArray ht = doc["hourly"]["temperature_2m"], hp = doc["hourly"]["precipitation_probability"];
+  if (ht.size() >= 24) {
+    int i = 0;
+    for (JsonVariant v : ht) { if (i < 24) w.hourT[i++] = v | 0.0f; }
+    i = 0;
+    for (JsonVariant v : hp) { if (i < 24) w.hourP[i++] = (uint8_t)constrain(v | 0, 0, 100); }
+    w.hourly = true;
+  }
   w.place = place;
   w.at = time(nullptr);
   w.valid = true;

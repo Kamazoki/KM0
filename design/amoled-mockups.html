@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KM0 AMOLED Mockups</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* Mockups of the bespoke AMOLED layouts, at the panel's real size (240 x 536). Sample data. */
+:root{--bg:#ededed;--ink:#111;--dim:#707072;
+  --sbg:#000;--sfg:#f2f2f0;--sdim:#8a8a88;--sfaint:#303030;--sacc:#ff641e;
+  font-family:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{padding:24px 16px 48px;-webkit-font-smoothing:antialiased}
+header{max-width:1200px;margin:0 auto 24px}
+h1{font-weight:800;font-size:32px;letter-spacing:-.03em;margin:0 0 6px}
+header p{color:var(--dim);margin:0;max-width:70ch;line-height:1.5}
+.grid{max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;gap:28px 22px}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;width:260px}
+figcaption{font-size:13px;line-height:1.45;color:#333}
+figcaption b{display:block;font-size:14px;color:var(--ink)}
+.dev{padding:6px;background:#0a0a0a;border-radius:8px;box-shadow:0 0 0 1px #cacacb;width:fit-content}
+.s{width:240px;height:536px;background:var(--sbg);color:var(--sfg);position:relative;overflow:hidden;font-family:Inter,sans-serif}
+.s *{position:absolute;white-space:nowrap}
+.lab{left:20px;font-size:15px;font-weight:500;letter-spacing:.17em}
+.tag{right:20px;font-size:15px;font-weight:500;letter-spacing:.17em;color:var(--sdim)}
+.sub{left:20px;font-size:13px;letter-spacing:.09em;color:var(--sdim)}
+.u{font-size:14px;font-weight:500;letter-spacing:.17em;color:var(--sdim)}
+.tiny{font-size:12px;letter-spacing:.08em;color:var(--sdim)}
+.rule{left:20px;right:20px;height:1px;background:var(--sfaint)}
+.bar{left:20px;height:3px;background:var(--sacc)}
+.hero{left:16px;font-weight:300;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.v{font-size:31px;font-variant-numeric:tabular-nums}
+.v small{font-size:18px;color:var(--sdim)}
+.m{font-size:24px;font-variant-numeric:tabular-nums}
+.m small{font-size:15px;color:var(--sdim)}
+.r{text-align:right}
+.chip{border-radius:1px}
+</style>
+</head>
+<body>
+<header>
+  <h1>KM0 on the AMOLED: bespoke screens</h1>
+  <p>Proposal for the 1.91″ AMOLED (240 × 536), shown at real size with sample data. Same language as the LCD: one typeface, a strict grid, one orange accent. The extra height carries one more layer of information per page instead of just bigger numbers.</p>
+</header>
+<div class="grid" id="grid"></div>
+
+<script>
+const W=240, H=536, M=20, IW=W-2*M;
+const el=(cls,style,html="")=>`<div class="${cls}" style="${style}">${html}</div>`;
+const head=(lab,sub,tag,prog)=>el("lab","top:28px",lab)+(tag?el("tag","top:28px",tag):"")+el("sub","top:52px",sub)
+  +el("rule","top:78px")+(prog!=null?el("bar",`top:77px;width:${Math.round(IW*prog)}px`):"");
+const stats=(y,items)=>el("rule",`top:${y}px`)+items.map((it,i)=>{
+  const x=i===0?`left:${M}px`:i===items.length-1?`right:${M}px;text-align:right`:`left:${M+IW/2-40}px;width:80px;text-align:center`;
+  return el("tiny",`top:${y+16}px;${x}`,it[0])+el("m",`top:${y+34}px;${x}`,it[1]);
+}).join("");
+const bars=(y,h,vals,labels,hi)=>{
+  const n=vals.length, gap=n>14?3:8, bw=(IW-gap*(n-1))/n, mx=Math.max(...vals,1);
+  return vals.map((v,i)=>{const bh=v?Math.max(2,Math.round(v/mx*h)):1;
+    return el("chip",`left:${M+i*(bw+gap)}px;top:${y+h-bh}px;width:${bw}px;height:${bh}px;background:${i===hi?"var(--sacc)":v?"var(--sfg)":"var(--sfaint)"}`);}).join("")
+   +(labels?labels.map((l,i)=>el("tiny",`left:${M+i*(bw+gap)}px;width:${bw}px;top:${y+h+8}px;text-align:center;${i===hi?"color:var(--sacc)":""}`,l)).join(""):"");
+};
+const screens=[];
+
+// TODAY: the number, then today's activities as a short list
+screens.push(["Today",
+ "The day's total, then each of today's activities as a row (time, title, distance). Up to three, newest first.",
+ head("TODAY","SATURDAY 5 DEC · 3 RIDES","RIDE",.42)
+ +el("hero","top:104px;font-size:102px","42.3")+el("u","left:20px;top:218px","KILOMETRES")
+ +el("rule","top:248px")+el("tiny","left:20px;top:264px","ACTIVITIES")
+ +[["08:15","Coffee loop","24.1"],["12:40","Lunch spin","11.6"],["17:05","Home","6.6"]].map((a,i)=>
+   el("tiny",`left:20px;top:${292+i*30}px;font-size:13px`,a[0])+el("",`left:70px;top:${290+i*30}px;font-size:15px;color:var(--sfg)`,a[1])
+  +el("",`right:20px;top:${290+i*30}px;font-size:15px;font-variant-numeric:tabular-nums`,a[2]+' <span style="color:var(--sdim);font-size:12px">km</span>')).join("")
+ +stats(392,[["MOVING TIME","1<small>h</small> 46<small>m</small>"],["CLIMB","412<small> m</small>"]])
+]);
+
+// WEEK: the number, then a bar per day
+screens.push(["This week",
+ "Seven bars, Monday to Sunday, so you see where the kilometres came from. Today's bar is orange.",
+ head("THIS WEEK","30 NOV - 6 DEC · 6 RIDES","RIDE",5.4/7)
+ +el("hero","top:104px;font-size:102px","119")+el("u","left:20px;top:218px","KILOMETRES")
+ +bars(258,96,[35,0,34,18,51,42,0],["M","T","W","T","F","S","S"],5)
+ +stats(404,[["MOVING TIME","4<small>h</small> 28<small>m</small>"],["CLIMB","989<small> m</small>"]])
+]);
+
+// MONTH: the number, then a calendar of dots
+const days=31, first=1; // Dec 2026 starts on a Tuesday (Mon=0 -> 1)
+const kms=[0,35,0,34,18,51,42,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0,0];
+let cal=["M","T","W","T","F","S","S"].map((d,i)=>el("tiny",`left:${M+i*(IW/7)}px;width:${IW/7}px;top:252px;text-align:center`,d)).join("");
+for(let d=0;d<days;d++){const c=(d+first)%7, r=Math.floor((d+first)/7), cx=M+c*(IW/7)+IW/14, cy=282+r*22, k=kms[d];
+  const size=k?6+Math.round(k/51*8):3, col=d===4?"var(--sacc)":k?"var(--sfg)":d<5?"var(--sfaint)":"#1a1a1a";
+  cal+=el("",`left:${cx-size/2}px;top:${cy-size/2}px;width:${size}px;height:${size}px;border-radius:50%;background:${col}`);}
+screens.push(["This month",
+ "A calendar of the month: one dot per day, bigger for longer days, today in orange. Riding streaks show at a glance.",
+ head("THIS MONTH","DECEMBER 2026 · 6 RIDES","RIDE",5/31)
+ +el("hero","top:104px;font-size:102px","111")+el("u","left:20px;top:218px","KILOMETRES")+cal
+ +stats(412,[["MOVING TIME","3<small>h</small> 46<small>m</small>"],["CLIMB","961<small> m</small>"]])
+]);
+
+// YEAR: the number, goal pace, then months
+screens.push(["This year",
+ "Twelve monthly bars under the total. With a yearly goal, the pace bar sits right under the number, as on the LCD.",
+ head("THIS YEAR","DAY 339 · 214 RIDES","RIDE",339/365)
+ +el("hero","top:128px;font-size:68px","11 352")+el("u","left:20px;top:214px","KILOMETRES")
+ +el("",`left:20px;top:240px;width:${IW}px;height:4px;background:var(--sfaint)`)+el("",`left:20px;top:240px;width:${Math.round(IW*11352/13000)}px;height:4px;background:var(--sfg)`)
+ +el("",`left:${20+Math.round(IW*339/365)-1}px;top:234px;width:3px;height:16px;background:var(--sacc)`)
+ +el("tiny","left:20px;top:258px;color:var(--sfg)","1 243 BEHIND")+el("tiny","right:20px;top:258px","OF 13 000")
+ +bars(292,84,[640,720,980,1130,1290,1210,1350,1180,990,1010,870,111],["J","F","M","A","M","J","J","A","S","O","N","D"],11)
+ +stats(412,[["MOVING TIME","451<small>h</small>"],["CLIMB","129 619<small> m</small>"]])
+]);
+
+// POWER: a curve, then the rows
+const pd=[[5,1024],[60,512],[300,366],[1200,309],[3600,278]];
+const lx=t=>M+(Math.log(t)-Math.log(5))/(Math.log(3600)-Math.log(5))*IW, ly=w=>96+150-(w-200)/(1100-200)*150;
+let curve=`<svg style="left:0;top:0" width="240" height="536"><polyline fill="none" stroke="var(--sacc)" stroke-width="2" points="${pd.map(p=>lx(p[0])+","+ly(p[1])).join(" ")}"/>${pd.map(p=>`<circle cx="${lx(p[0])}" cy="${ly(p[1])}" r="3" fill="var(--sfg)"/>`).join("")}</svg>`;
+screens.push(["Best power",
+ "Your power curve as a line (5 s to 60 min), then the numbers. Same window setting as now: 30 days, 90 days or the month.",
+ head("BEST POWER","30 DAYS · 12 RIDES","",null)+curve
+ +el("tiny","left:20px;top:252px","5S")+el("tiny","right:20px;top:252px","60M")
+ +pd.map((p,i)=>{const y=284+i*48, lab=p[0]<60?p[0]+" SEC":p[0]/60+" MIN";
+   return (i?el("rule",`top:${y}px`):"")+el("tiny",`left:20px;top:${y+18}px`,lab)+el("v r",`right:44px;top:${y+8}px`,p[1].toLocaleString("en").replace(","," "))+el("u",`right:20px;top:${y+18}px`,"W");}).join("")
+]);
+
+// WEATHER: icon + temp, then the day's hourly line and rain
+const temps=[5,5,4,4,4,5,6,7,8,9,10,11,12,12,11,10,9,8,8,7,7,6,6,5];
+const rain=[0,0,0,0,10,20,30,20,10,0,0,0,0,0,10,20,40,60,50,30,10,0,0,0];
+const tx=i=>M+i*(IW/23), ty=t=>330-(t-4)/(12-4)*60;
+let hourly=`<svg style="left:0;top:0" width="240" height="536"><polyline fill="none" stroke="var(--sfg)" stroke-width="2" points="${temps.map((t,i)=>tx(i)+","+ty(t)).join(" ")}"/></svg>`
+ +rain.map((r,i)=>r?el("",`left:${tx(i)-3}px;top:${370-r*0.4}px;width:6px;height:${r*0.4}px;background:var(--sdim)`):"").join("")
+ +el("",`left:${tx(10.5)}px;top:262px;width:1px;height:110px;background:var(--sacc)`)
+ +["0","6","12","18"].map((h,i)=>el("tiny",`left:${tx(i*6)-4}px;top:380px`,h)).join("");
+screens.push(["Weather",
+ "Today's temperature through the day as a line, with rain chances as small bars and an orange \"now\" marker. Sunrise and sunset under it.",
+ head("WEATHER","PARIS","",null)
+ +`<svg style="left:20px;top:100px" width="80" height="70" viewBox="0 0 80 70"><circle cx="52" cy="22" r="13" fill="var(--sacc)"/>${[0,1,2,3,4,5,6,7].map(i=>{const a=i*Math.PI/4;return `<line x1="${52+Math.cos(a)*19}" y1="${22+Math.sin(a)*19}" x2="${52+Math.cos(a)*26}" y2="${22+Math.sin(a)*26}" stroke="var(--sacc)" stroke-width="3" stroke-linecap="round"/>`}).join("")}<g fill="#000"><circle cx="18" cy="48" r="17"/><circle cx="35" cy="38" r="21"/><circle cx="52" cy="49" r="15"/><rect x="0" y="44" width="70" height="24" rx="12"/></g><g fill="var(--sfg)"><circle cx="18" cy="48" r="14"/><circle cx="35" cy="38" r="18"/><circle cx="52" cy="49" r="12"/><rect x="3" y="47" width="62" height="18" rx="9"/></g></svg>`
+ +el("hero","left:118px;top:104px;font-size:68px","9°")
+ +el("u","left:20px;top:190px","PARTLY CLOUDY")+el("tiny","left:20px;top:214px","HIGH 12°  ·  LOW 6°  ·  RAIN 60%")
+ +el("rule","top:244px")+hourly
+ +el("rule","top:408px")+el("tiny","left:20px;top:424px","SUNRISE")+el("tiny","right:20px;top:424px","SUNSET")
+ +el("m","left:20px;top:442px","07:58")+el("m r","right:20px;top:442px","16:59")
+ +el("",`left:20px;top:488px;width:${IW}px;height:2px;background:var(--sfaint)`)+el("",`left:20px;top:487px;width:${Math.round(IW*.62)}px;height:4px;background:var(--sacc)`)
+]);
+
+// CARD: a full-screen moment
+screens.push(["New activity",
+ "When a ride lands, it takes the whole screen for a few seconds: name, distance, time, climb, average speed and PRs.",
+ el("",`left:0;top:0;width:${W}px;height:4px;background:var(--sacc)`)
+ +el("lab","top:36px;color:var(--sacc)","NEW RIDE")+el("tag","top:36px","SAT 08:15")
+ +el("","left:20px;top:64px;font-size:22px;color:var(--sfg)","Coffee loop")
+ +el("hero","top:120px;font-size:102px","42.3")+el("u","left:20px;top:234px","KILOMETRES")
+ +stats(272,[["MOVING TIME","1<small>h</small> 01<small>m</small>"],["CLIMB","412<small> m</small>"]])
+ +stats(348,[["AVG SPEED","25.4<small> km/h</small>"],["AVG POWER","231<small> W</small>"]])
+ +el("rule","top:430px")+el("","left:20px;top:452px;font-size:28px;color:var(--sacc);font-weight:500","2 PRs")+el("tiny","left:20px;top:494px","NEW PERSONAL RECORDS")
+]);
+
+document.getElementById("grid").innerHTML=screens.map(([t,c,h])=>`<figure><div class="dev"><div class="s">${h}</div></div><figcaption><b>${t}</b>${c}</figcaption></figure>`).join("");
+</script>
+</body>
+</html>

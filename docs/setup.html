@@ -281,6 +281,7 @@ footer{color:var(--dim);font-size:13px;font-weight:500;padding:16px 8px 0}
       <div class="toggle"><span>Night, sunset to sunrise</span><div class="seg" id="night"><button data-v="off">Off</button><button data-v="dim">Dim</button><button data-v="red" class="on">Red</button></div></div>
       <div class="toggle" id="nbri-row"><span>Night brightness</span><input type="range" id="nbri" min="5" max="255" value="140"></div>
       <div class="toggle"><span>Upside down (USB on top)</span><input type="checkbox" class="sw" id="flip"></div>
+      <div class="toggle"><span>Green LED off, blinks on connect and new rides <span class="status">(AMOLED V1 boards only)</span></span><input type="checkbox" class="sw" id="led"></div>
       <div class="toggle"><span>Time zone</span><select id="tz" style="width:auto;max-width:60%"></select></div>
       <div class="toggle" style="align-items:flex-start;flex-direction:column;gap:10px">
         <div style="display:flex;justify-content:space-between;width:100%;align-items:center"><span>Weather location</span><span class="status" id="loc-text">Automatic</span></div>
@@ -573,6 +574,7 @@ function loadSettings(s){
   if (s.refresh) $("refresh").value = s.refresh;
   if (s.brightness) $("bri").value = s.brightness;
   if (s.night_brightness) $("nbri").value = s.night_brightness;
+  if (typeof s.status_led === "boolean") $("led").checked = s.status_led;
   $("goal").value = s.year_goal ? s.year_goal : "";
   if (typeof s.night === "string") state.night = s.night;
   if (typeof s.flip === "boolean") $("flip").checked = s.flip;
@@ -585,7 +587,7 @@ function loadSettings(s){
 function collectSettings(){
   return {
     pages: state.pages, power: state.power, power_window: +state.pwin, units: state.units, theme: state.theme,
-    dwell: +$("dwell").value || 8, refresh: +$("refresh").value || 15, brightness: +$("bri").value, night_brightness: +$("nbri").value, year_goal: Math.max(0, Math.round(+$("goal").value || 0)),
+    dwell: +$("dwell").value || 8, refresh: +$("refresh").value || 15, brightness: +$("bri").value, night_brightness: +$("nbri").value, status_led: $("led").checked, year_goal: Math.max(0, Math.round(+$("goal").value || 0)),
     night: state.night, flip: $("flip").checked, tz: $("tz").value,
     ...(state.loc ? {lat: state.loc.lat, lon: state.loc.lon, place: state.loc.place} : {location: "auto"})
   };

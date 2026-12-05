@@ -6,7 +6,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
-#define FW_VERSION "1.2.0"
+#define FW_VERSION "1.3.0"
 
 // ---------- pages ----------
 enum Sport : uint8_t { SP_ALL = 0, SP_RIDE, SP_RUN, SP_SWIM, SP_WALK, SP_COUNT };
@@ -41,6 +41,7 @@ struct Config {
   uint32_t yearGoal = 0;          // yearly distance goal in display units (km or mi); 0 = none
   uint8_t brightness = 180;
   uint16_t powerMask = 0b1010101001;  // 5s 1m 5m 20m 60m
+  bool ledV1 = false;  // AMOLED V1: IO38 drives the green LED (on V2 it powers the screen, so never touch it)
   uint16_t powerDays = 30;  // best-power window: last N days (30 or 90), 0 = calendar month
   float lat = NAN, lon = NAN;  // weather location; NAN = automatic (IP based)
   String place;
@@ -67,6 +68,7 @@ struct Act {
   uint8_t sport;
   bool watts;
   uint8_t prs;    // personal records Strava counted on it
+  uint16_t avgWatts;  // average power, only from a power meter (0 otherwise)
   char name[40];  // activity title, for the "new activity" card
 };
 
@@ -88,6 +90,9 @@ struct Weather {
   int sunset = -1;
   String place;
   time_t at = 0;
+  bool hourly = false;     // hourly values below are filled
+  float hourT[24] = {0};   // temperature by hour, today
+  uint8_t hourP[24] = {0}; // precipitation probability by hour, %
 };
 extern Weather weather;  // guarded by dataMutex
 

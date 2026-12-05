@@ -1,6 +1,6 @@
 {
   "name": "KM0 (lcd)",
-  "version": "1.2.0",
+  "version": "1.3.0",
   "new_install_prompt_erase": true,
   "builds": [
     {
@@ -9,7 +9,7 @@
         { "path": "parts/bootloader.bin", "offset": 0 },
         { "path": "parts/partitions.bin", "offset": 32768 },
         { "path": "parts/boot_app0.bin", "offset": 57344 },
-        { "path": "parts/km0-app-1.2.0.bin", "offset": 65536 }
+        { "path": "parts/km0-app-1.3.0.bin", "offset": 65536 }
       ]
     }
   ]

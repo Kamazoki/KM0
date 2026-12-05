@@ -183,6 +183,7 @@ static void loadDemo() {
     a.sport = rnd(0, 9) < 8 ? SP_RIDE : SP_RUN;
     if (a.sport == SP_RUN) a.dist /= 6, a.moving = (int32_t)(a.dist / 1000 * 330), a.elev /= 8;
     a.watts = a.sport == SP_RIDE;
+    a.avgWatts = a.watts ? rnd(180, 260) : 0;
     strlcpy(a.name, a.sport == SP_RIDE ? "Morning Ride" : "Easy Run", sizeof(a.name));
     acts.push_back(a);
   }
@@ -195,6 +196,7 @@ static void loadDemo() {
   t.sport = SP_RIDE;
   t.watts = true;
   t.prs = 2;
+  t.avgWatts = 231;
   strlcpy(t.name, "Coffee loop", sizeof(t.name));
   acts.push_back(t);
 
@@ -209,6 +211,11 @@ static void loadDemo() {
   w.sunrise = 7 * 60 + 58;
   w.sunset = 16 * 60 + 59;
   w.place = "Paris";
+  const float temps[24] = {5, 5, 4, 4, 4, 5, 6, 7, 8, 9, 10, 11, 12, 12, 11, 10, 9, 8, 8, 7, 7, 6, 6, 5};
+  const uint8_t rain[24] = {0, 0, 0, 0, 10, 20, 30, 20, 10, 0, 0, 0, 0, 0, 10, 20, 40, 60, 50, 30, 10, 0, 0, 0};
+  memcpy(w.hourT, temps, sizeof(temps));
+  memcpy(w.hourP, rain, sizeof(rain));
+  w.hourly = true;
   w.at = time(nullptr);
 
   xSemaphoreTake(dataMutex, portMAX_DELAY);
@@ -567,6 +574,14 @@ void loop() {
   }
 
   updateScreen();
-  displayLinkBar(bleConnected() && (millis() / 600) % 2 == 0);  // blink while the setup page is connected
+  bool blink = bleConnected() && (millis() / 600) % 2 == 0;
+  displayLinkBar(blink);  // blink while the setup page is connected
+#ifdef KM0_AMOLED
+  if (cfg.ledV1) {  // V1's green LED: off; slow blink with the bar while connected, fast blink for 3 s on a new ride
+    uint32_t age = displayCardAge();
+    bool fresh = age < 3000 && (age / 200) % 2 == 0;
+    digitalWrite(38, (blink || fresh) ? HIGH : LOW);
+  }
+#endif
   delay(10);
 }

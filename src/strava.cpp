@@ -47,7 +47,7 @@ static void powerCacheSave() {
 // ---------- activity cache (LittleFS) ----------
 // Lets the display show numbers right after boot and lets syncs fetch only recent activities.
 static const char* ACTS_FILE = "/acts.bin";
-static const uint32_t ACTS_MAGIC = 0x53444132;  // "SDA2"; bump when Act or the header changes
+static const uint32_t ACTS_MAGIC = 0x53444133;  // "SDA3"; bump when Act or the header changes
 struct ActsHeader {
   uint32_t magic;
   uint32_t count;
@@ -287,7 +287,7 @@ static bool parseLocal(const char* s, int64_t& out) {
 static int fetchActivities(time_t after, std::vector<Act>& out, String& err) {
   JsonDocument filter;
   JsonObject f = filter.add<JsonObject>();
-  for (const char* k : {"id", "name", "distance", "moving_time", "total_elevation_gain", "sport_type", "start_date_local", "device_watts", "pr_count"})
+  for (const char* k : {"id", "name", "distance", "moving_time", "total_elevation_gain", "sport_type", "start_date_local", "device_watts", "pr_count", "average_watts"})
     f[k] = true;
 
   int attempt = 0;
@@ -329,6 +329,7 @@ static int fetchActivities(time_t after, std::vector<Act>& out, String& err) {
       x.sport = sportFromType(a["sport_type"]);
       x.watts = a["device_watts"] | false;
       x.prs = (uint8_t)min(255, a["pr_count"] | 0);
+      x.avgWatts = x.watts ? (uint16_t)constrain(lroundf(a["average_watts"] | 0.0f), 0L, 2000L) : 0;
       strlcpy(x.name, a["name"] | "", sizeof(x.name));
       out.push_back(x);
     }

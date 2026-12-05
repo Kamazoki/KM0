@@ -6,7 +6,7 @@ For anyone with a **bare LilyGO T-Display-S3**. You'll flash KM0 onto it, then s
 
 | Part | Notes |
 |---|---|
-| **LilyGO T-Display-S3** | Either the **1.9″ LCD** version (170 × 320) or the **1.91″ AMOLED** version (240 × 536), ESP32-S3 with **16 MB flash and 8 MB PSRAM**. Each has its own firmware build. Headers soldered or not, it doesn't matter. ✗ Not the *Long* or *Pro* models: they use different screens. The touch versions (LCD or AMOLED) and the AMOLED *Plus* haven't been tested. |
+| **LilyGO T-Display-S3** | **Recommended: the 1.91″ AMOLED** version (240 × 536). It's much crisper, its black is truly off, and KM0 has a richer layout for it (charts, calendar, hourly weather). The **1.9″ LCD** version (170 × 320) works too, with a compact layout. Both are ESP32-S3 with **16 MB flash and 8 MB PSRAM**, and each has its own firmware build. Headers soldered or not, it doesn't matter. ✗ Not the *Long* or *Pro* models: they use different screens. The touch versions (LCD or AMOLED) and the AMOLED *Plus* haven't been tested. |
 | USB-C cable | It must carry **data**, not just charge. |
 | Power | Any USB charger. A 3.7 V LiPo battery on the JST connector works too, but KM0 is meant to stay plugged in. |
 | Case (optional) | Any T-Display-S3 case. KM0 is used in portrait; the setup page has an *upside down* option if the USB ends up on top. |
@@ -90,7 +90,7 @@ Follow **[Set up your KM0](setup.md)** from step 2: Bluetooth, Wi-Fi, Strava, pa
 | `tools/screenshot.py` | Pulls screenshots from a connected KM0 over USB |
 | `tools/release.sh` | Builds the firmware and refreshes `docs/` |
 
-**Two screens, one layout**: pages are drawn on a 170 × 320 logical grid. The LCD build maps it 1:1; the AMOLED build (`-DKM0_AMOLED`, LovyanGFX 1.2.36 with its RM67162 QSPI driver) scales every coordinate by 240/170, uses fonts generated at that size (`src/fonts_amoled/`), and splits the spare height above and below, where AMOLED black is simply off. On the AMOLED the second button is IO21 instead of IO14 (same position on the board).
+**Two screens**: the AMOLED build (`-DKM0_AMOLED`, LovyanGFX 1.2.36 with its RM67162 QSPI driver) draws its own pages natively at 240 × 536 (`aRender*` in `src/display.cpp`, designed in `design/amoled-mockups.html`), with extra font sizes in `src/fonts_amoled/`. The LCD build keeps the compact pages on a 170 × 320 grid; the shared screens (setup, splash, arcade) are drawn on that grid and scaled to fill the AMOLED. On the AMOLED the second button is IO21 instead of IO14 (same position on the board), and on V1 boards IO38 drives the green LED (setup page option: off, blinking on Bluetooth connect and new rides). On V2 boards IO38 powers the screen, which is why that option is off by default.
 
 **Publishing a new version**
 
