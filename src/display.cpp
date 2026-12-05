@@ -1,12 +1,58 @@
-// Rendering for the 170x320 portrait ST7789 on the LilyGO T-Display S3.
+// Rendering for the LilyGO T-Display-S3, portrait: the 1.9" LCD (170x320, ST7789) or, built with
+// KM0_AMOLED, the 1.91" AMOLED (240x536, RM67162 over QSPI).
+// Pages are laid out on a 170x320 logical grid; on the AMOLED every coordinate is scaled by 240/170
+// (with fonts generated at that size, so text stays sharp) and the spare height is split above and
+// below, where AMOLED black is simply off.
 // Design notes: one typeface (Inter), a strict grid, numbers do the talking,
 // a single accent colour used sparingly (progress + current page).
 #define LGFX_USE_V1
 #include <LovyanGFX.hpp>
 #include "display.h"
 #include "ble_setup.h"
+#ifdef KM0_AMOLED
+#include "fonts_amoled/fonts.h"
+#else
 #include "fonts/fonts.h"
+#endif
 
+#ifdef KM0_AMOLED
+class LGFX : public lgfx::LGFX_Device {
+  lgfx::Panel_RM67162 _panel;
+  lgfx::Bus_SPI _bus;
+
+ public:
+  LGFX() {
+    {  // QSPI, pins from LilyGO's T-Display-S3 AMOLED (1.91") board definition
+      auto c = _bus.config();
+      c.spi_host = SPI2_HOST;
+      c.spi_mode = 0;
+      c.freq_write = 40000000;
+      c.freq_read = 16000000;
+      c.spi_3wire = true;
+      c.use_lock = true;
+      c.dma_channel = SPI_DMA_CH_AUTO;
+      c.pin_sclk = 47;
+      c.pin_io0 = 18;
+      c.pin_io1 = 7;
+      c.pin_io2 = 48;
+      c.pin_io3 = 5;
+      c.pin_dc = -1;
+      _bus.config(c);
+      _panel.setBus(&_bus);
+    }
+    {
+      auto c = _panel.config();
+      c.pin_cs = 6;
+      c.pin_rst = 17;
+      c.pin_busy = -1;
+      c.readable = false;
+      c.bus_shared = false;
+      _panel.config(c);
+    }
+    setPanel(&_panel);
+  }
+};
+#else
 class LGFX : public lgfx::LGFX_Device {
   lgfx::Panel_ST7789 _panel;
   lgfx::Bus_Parallel8 _bus;
@@ -60,13 +106,46 @@ class LGFX : public lgfx::LGFX_Device {
     setPanel(&_panel);
   }
 };
+#endif
 
 static LGFX lcd;
 static LGFX_Sprite sprA(&lcd), sprB(&lcd);
 static LGFX_Sprite* cur = &sprA;
 static LGFX_Sprite* nxt = &sprB;
 
-static const int W = 170, H = 320, M = 14;
+static const int W = 170, H = 320, M = 14;  // logical grid every page is drawn on
+
+// physical screen, and the logical -> physical mapping
+#ifdef KM0_AMOLED
+static const int PW = 240, PH = 536;
+static constexpr float K = 240.0f / 170.0f;
+#else
+static const int PW = 170, PH = 320;
+static constexpr float K = 1.0f;
+#endif
+static const int OY = (PH - (int)(H * K + 0.5f)) / 2;  // spare height, split above and below
+static inline int X(float v) { return (int)lroundf(v * K); }
+static inline int Y(float v) { return (int)lroundf(v * K) + OY; }
+
+// drawing primitives in logical coordinates (edges are rounded, so neighbouring shapes still touch)
+static void gRect(LGFX_Sprite* s, float x, float y, float w, float h, uint16_t c) {
+  int x0 = X(x), y0 = Y(y);
+  s->fillRect(x0, y0, max(1, X(x + w) - x0), max(1, Y(y + h) - y0), c);
+}
+static void gHLine(LGFX_Sprite* s, float x, float y, float w, uint16_t c) { s->drawFastHLine(X(x), Y(y), X(x + w) - X(x), c); }
+static void gCircle(LGFX_Sprite* s, float x, float y, float r, uint16_t c) { s->fillCircle(X(x), Y(y), max(1, X(r)), c); }
+static void gSmoothCircle(LGFX_Sprite* s, float x, float y, float r, uint16_t c) {
+  s->fillSmoothCircle(x * K, y * K + OY, r * K, c);
+}
+static void gWideLine(LGFX_Sprite* s, float x0, float y0, float x1, float y1, float r, uint16_t c) {
+  s->drawWideLine(x0 * K, y0 * K + OY, x1 * K, y1 * K + OY, r * K, c);
+}
+static void gRRect(LGFX_Sprite* s, float x, float y, float w, float h, float r, uint16_t c) {
+  s->fillSmoothRoundRect(X(x), Y(y), X(x + w) - X(x), Y(y + h) - Y(y), X(r), c);
+}
+static void gTri(LGFX_Sprite* s, float x0, float y0, float x1, float y1, float x2, float y2, uint16_t c) {
+  s->fillTriangle(X(x0), Y(y0), X(x1), Y(y1), X(x2), Y(y2), c);
+}
 
 // ---------- palette ----------
 struct Palette {
@@ -99,9 +178,9 @@ static void useFont(LGFX_Sprite* s, int id) {
   loaded[slot] = id;
 }
 
-static int textW(LGFX_Sprite* s, int font, const String& t) {
+static int textW(LGFX_Sprite* s, int font, const String& t) {  // logical width
   useFont(s, font);
-  return s->textWidth(t);
+  return (int)lroundf(s->textWidth(t) / K);
 }
 
 static void text(LGFX_Sprite* s, int font, const String& t, int x, int baseline, uint16_t color,
@@ -109,7 +188,7 @@ static void text(LGFX_Sprite* s, int font, const String& t, int x, int baseline,
   useFont(s, font);
   s->setTextColor(color);
   s->setTextDatum(datum);
-  s->drawString(t, x, baseline);
+  s->drawString(t, X(x), Y(baseline));
 }
 
 // letter-spaced uppercase label
@@ -127,9 +206,9 @@ static std::vector<String> glyphs(const String& t) {  // split into UTF-8 charac
 static int trackedW(LGFX_Sprite* s, int font, const String& t, int track) {
   useFont(s, font);
   auto g = glyphs(t);
-  int w = 0;
-  for (size_t i = 0; i < g.size(); i++) w += s->textWidth(g[i]) + (i + 1 < g.size() ? track : 0);
-  return w;
+  int w = 0;  // physical
+  for (size_t i = 0; i < g.size(); i++) w += s->textWidth(g[i]) + (i + 1 < g.size() ? X(track) : 0);
+  return (int)lroundf(w / K);
 }
 
 static void tracked(LGFX_Sprite* s, int font, const String& t, int x, int baseline, uint16_t color, int track = 1,
@@ -139,9 +218,10 @@ static void tracked(LGFX_Sprite* s, int font, const String& t, int x, int baseli
   if (align == 2) x -= w / 2;
   s->setTextColor(color);
   s->setTextDatum(textdatum_t::baseline_left);
+  int px = X(x);
   for (auto& c : glyphs(t)) {
-    s->drawString(c, x, baseline);
-    x += s->textWidth(c) + track;
+    s->drawString(c, px, Y(baseline));
+    px += s->textWidth(c) + X(track);
   }
 }
 
@@ -155,7 +235,7 @@ static void wrapCentered(LGFX_Sprite* s, int font, const String& t, int baseline
     char c = src[i];
     if (c == ' ' || c == '\n') {
       String cand = line.length() ? line + " " + word : word;
-      if (s->textWidth(cand) > maxW && line.length()) {
+      if (textW(s, font, cand) > maxW && line.length()) {
         lines.push_back(line);
         line = word;
       } else
@@ -235,14 +315,14 @@ static void drawHeader(LGFX_Sprite* s, const String& label, const String& sub, c
   uint16_t rc = st ? P.accent : P.dim;
   if (right.length() && trackedW(s, F_L12, label, 2) + 10 + trackedW(s, F_L12, right, 2) <= W - 2 * M)
     tracked(s, F_L12, right, W - M, 24, rc, 2, 1);
-  if (syncState == SYNC_RUNNING) s->fillCircle(W - 6, 6, 2, P.accent);
+  if (syncState == SYNC_RUNNING) gCircle(s, W - 6, 6, 2, P.accent);
 }
 
 static void drawProgress(LGFX_Sprite* s, int y, float f) {
   f = constrain(f, 0.0f, 1.0f);
-  s->drawFastHLine(M, y, W - 2 * M, P.faint);
+  gHLine(s, M, y, W - 2 * M, P.faint);
   int fw = (int)roundf((W - 2 * M) * f);
-  if (fw > 0) s->fillRect(M, y - 1, fw, 3, P.accent);
+  if (fw > 0) gRect(s, M, y - 1, fw, 3, P.accent);
 }
 
 // "6h 12m" with numbers in fg and units small + dim; baseline aligned
@@ -302,10 +382,10 @@ static void drawYearGoal(LGFX_Sprite* s, float metres, float yearFrac, int unitY
   float goal = cfg.yearGoal;
 
   int x = M, w = W - 2 * M, y = unitY + 12;
-  s->fillRect(x, y, w, 3, P.faint);
-  s->fillRect(x, y, (int)roundf(w * constrain(done / goal, 0.0f, 1.0f)), 3, P.fg);
+  gRect(s, x, y, w, 3, P.faint);
+  gRect(s, x, y, (int)roundf(w * constrain(done / goal, 0.0f, 1.0f)), 3, P.fg);
   int tick = x + (int)roundf(w * constrain(yearFrac, 0.0f, 1.0f));
-  s->fillRect(constrain(tick - 1, x, x + w - 2), y - 4, 2, 11, P.accent);
+  gRect(s, constrain(tick - 1, x, x + w - 2), y - 4, 2, 11, P.accent);
 
   // status left (the unit is printed just above), goal right if it fits
   float diff = done - goal * constrain(yearFrac, 0.0f, 1.0f);
@@ -376,11 +456,11 @@ static void renderDistance(LGFX_Sprite* s, const PageDef& pg) {
   tracked(s, F_L12, cfg.miles ? "MILES" : "KILOMETRES", M, unitY, P.dim, 2);
   if (goal) drawYearGoal(s, t.dist, prog, unitY);
 
-  s->drawFastHLine(M, rule1, W - 2 * M, P.faint);
+  gHLine(s, M, rule1, W - 2 * M, P.faint);
   tracked(s, F_L12, "MOVING TIME", M, timeL, P.dim, 2);
   drawDuration(s, M, timeV, t.secs);
 
-  s->drawFastHLine(M, rule2, W - 2 * M, P.faint);
+  gHLine(s, M, rule2, W - 2 * M, P.faint);
   tracked(s, F_S11, "SESSIONS", M, statL, P.dim, 1);
   tracked(s, F_S11, "CLIMB", W - M, statL, P.dim, 1, 1);
   String cnt = String(t.count);
@@ -415,7 +495,7 @@ static void renderPower(LGFX_Sprite* s) {
     int k = idx[i];
     int y0 = top + i * rowH;
     int base = y0 + rowH / 2 + 10;
-    if (i) s->drawFastHLine(M, y0, W - 2 * M, P.faint);
+    if (i) gHLine(s, M, y0, W - 2 * M, P.faint);
     String lab = POWER_LABELS[k];
     lab.toUpperCase();
     // "5S" -> "5 SEC", "20M" -> "20 MIN"
@@ -469,20 +549,20 @@ static const char* wxName(int c) {
 }
 
 static void sun(LGFX_Sprite* s, int cx, int cy, int r) {
-  s->fillSmoothCircle(cx, cy, r, P.accent);
+  gSmoothCircle(s, cx, cy, r, P.accent);
   for (int i = 0; i < 8; i++) {
     float a = i * PI / 4;
-    s->drawWideLine(cx + cosf(a) * (r + 6), cy + sinf(a) * (r + 6), cx + cosf(a) * (r + 12), cy + sinf(a) * (r + 12), 1.6f,
+    gWideLine(s, cx + cosf(a) * (r + 6), cy + sinf(a) * (r + 6), cx + cosf(a) * (r + 12), cy + sinf(a) * (r + 12), 1.6f,
                     P.accent);
   }
 }
 
 // solid cloud made of overlapping discs; grow > 0 draws a halo (used to cut it out of the sun)
 static void cloud(LGFX_Sprite* s, int cx, int cy, uint16_t c, int grow = 0) {
-  s->fillSmoothCircle(cx - 13, cy + 3, 11 + grow, c);
-  s->fillSmoothCircle(cx + 1, cy - 5, 15 + grow, c);
-  s->fillSmoothCircle(cx + 15, cy + 4, 10 + grow, c);
-  s->fillSmoothRoundRect(cx - 24 - grow, cy + 2 - grow, 50 + 2 * grow, 12 + 2 * grow, 6 + grow, c);
+  gSmoothCircle(s, cx - 13, cy + 3, 11 + grow, c);
+  gSmoothCircle(s, cx + 1, cy - 5, 15 + grow, c);
+  gSmoothCircle(s, cx + 15, cy + 4, 10 + grow, c);
+  gRRect(s, cx - 24 - grow, cy + 2 - grow, 50 + 2 * grow, 12 + 2 * grow, 6 + grow, c);
 }
 
 static void drawWxIcon(LGFX_Sprite* s, int cx, int cy, WxKind k) {
@@ -497,7 +577,7 @@ static void drawWxIcon(LGFX_Sprite* s, int cx, int cy, WxKind k) {
     case WX_FOG:
       for (int i = 0; i < 4; i++) {
         int y = cy - 15 + i * 10, x0 = cx - 26 + (i % 2) * 8, x1 = cx + 26 - ((i + 1) % 2) * 8;
-        s->drawWideLine(x0, y, x1, y, 1.8f, i == 3 ? P.dim : P.fg);
+        gWideLine(s, x0, y, x1, y, 1.8f, i == 3 ? P.dim : P.fg);
       }
       break;
     case WX_DRIZZLE:
@@ -506,21 +586,21 @@ static void drawWxIcon(LGFX_Sprite* s, int cx, int cy, WxKind k) {
       int len = k == WX_RAIN ? 10 : 5;
       for (int i = 0; i < 3; i++) {
         int x = cx - 12 + i * 12, y = cy + 14;
-        s->drawWideLine(x, y, x - 4, y + len, 1.6f, P.fg);
+        gWideLine(s, x, y, x - 4, y + len, 1.6f, P.fg);
       }
       break;
     }
     case WX_SNOW:
       cloud(s, cx, cy - 8, P.fg);
       for (int i = 0; i < 3; i++) {
-        s->fillSmoothCircle(cx - 12 + i * 12, cy + 17, 2, P.fg);
-        s->fillSmoothCircle(cx - 6 + i * 12, cy + 25, 2, P.fg);
+        gSmoothCircle(s, cx - 12 + i * 12, cy + 17, 2, P.fg);
+        gSmoothCircle(s, cx - 6 + i * 12, cy + 25, 2, P.fg);
       }
       break;
     case WX_THUNDER:
       cloud(s, cx, cy - 8, P.fg);
-      s->fillTriangle(cx + 2, cy + 10, cx - 7, cy + 23, cx + 1, cy + 23, P.accent);
-      s->fillTriangle(cx - 2, cy + 21, cx + 6, cy + 21, cx - 4, cy + 34, P.accent);
+      gTri(s, cx + 2, cy + 10, cx - 7, cy + 23, cx + 1, cy + 23, P.accent);
+      gTri(s, cx - 2, cy + 21, cx + 6, cy + 21, cx - 4, cy + 34, P.accent);
       break;
   }
 }
@@ -615,7 +695,7 @@ static int pixText(LGFX_Sprite* s, const char* t, int x, int y, int sc, uint16_t
     const uint8_t* g = pixGlyph(*p);
     for (int r = 0; r < 5; r++)
       for (int k = 0; k < 3; k++)
-        if (g[r] & (4 >> k)) s->fillRect(x + k * sc, y + r * sc, sc, sc, c);
+        if (g[r] & (4 >> k)) gRect(s, x + k * sc, y + r * sc, sc, sc, c);
   }
   return w;
 }
@@ -634,7 +714,7 @@ static void drawPixelRider(LGFX_Sprite* s, int rx, int ry, int sc, int frame, ui
         case 's': col = legs; break;
         default: continue;
       }
-      s->fillRect(rx + c * sc, ry + r * sc, sc, sc, col);
+      gRect(s, rx + c * sc, ry + r * sc, sc, sc, col);
     }
   }
 }
@@ -644,20 +724,21 @@ static void renderArcade(LGFX_Sprite* s, const PageDef& pg) {
   const uint16_t grey = lcd.color565(0x55, 0x55, 0x55), orange = lcd.color565(0xFF, 0x64, 0x1E);
   s->fillSprite(black);
   uint32_t t = millis();
+  const float top = -OY / K, bot = H + OY / K;  // the full physical height, in logical units
 
   // road: dashed edges + centre line scrolling down = riding up
   int off = (t / 16) % 24;
-  for (int y = -24 + off; y < H; y += 24) {
-    s->fillRect(12, y, 3, 12, white);
-    s->fillRect(W - 15, y, 3, 12, white);
+  for (float y = top - 24 + off; y < bot; y += 24) {
+    gRect(s, 12, y, 3, 12, white);
+    gRect(s, W - 15, y, 3, 12, white);
   }
   int off2 = (t / 16) % 36;
-  for (int y = -36 + off2; y < H; y += 36) s->fillRect(W / 2 - 1, y, 3, 18, grey);
+  for (float y = top - 36 + off2; y < bot; y += 36) gRect(s, W / 2 - 1, y, 3, 18, grey);
 
   // rider: climbs from bottom to top every 6 s with a gentle weave
   const int sc = 4, rw = 11 * sc, rh = 22 * sc;
   float ph = (t % 6000) / 6000.0f;
-  int ry = (int)(H + 10 - ph * (H + rh + 20));
+  int ry = (int)(bot + 10 - ph * (bot - top + rh + 20));
   int rx = W / 2 - rw / 2 + (int)(sinf(t / 700.0f) * 18);
   drawPixelRider(s, rx, ry, sc, (t / 140) % 2, grey, white, orange, lcd.color565(0xB0, 0xB0, 0xAC));
 
@@ -670,7 +751,7 @@ static void renderArcade(LGFX_Sprite* s, const PageDef& pg) {
   char y[12], d[12];
   snprintf(y, sizeof(y), "%ld", lroundf(totals(year, pg.sport).dist / div));
   snprintf(d, sizeof(d), "%.1f", totals(today, pg.sport).dist / div);
-  s->fillRect(0, 0, W, 44, black);
+  gRect(s, 0, top, W, 44 - top, black);
   pixText(s, "YEAR", 18, 10, 2, orange);
   pixText(s, y, 18, 24, 2, white);
   pixText(s, "TODAY", W - 18, 10, 2, orange, true);
@@ -717,8 +798,8 @@ static void drawCard(LGFX_Sprite* s) {
   k = 1 - (1 - k) * (1 - k) * (1 - k);  // ease-out
   const int ch = 156;
   int y0 = H - (int)roundf(ch * k);
-  s->fillRect(0, y0, W, H - y0, P.bg);
-  s->fillRect(0, y0, W, 2, P.accent);
+  gRect(s, 0, y0, W, H - y0, P.bg);
+  gRect(s, 0, y0, W, 2, P.accent);
 
   tracked(s, F_L12, CARD_SPORT[card.sport < SP_COUNT ? card.sport : 0], M, y0 + 26, P.accent, 2);
   if (cardMore > 0) tracked(s, F_S11, "+" + String(cardMore), W - M, y0 + 26, P.dim, 1, 1);
@@ -764,13 +845,18 @@ static void render(LGFX_Sprite* s, int index) {
 
 // ---------- public ----------
 void displayBegin() {
+#ifdef KM0_AMOLED
+  pinMode(38, OUTPUT);  // AMOLED power (PMIC enable)
+  digitalWrite(38, HIGH);
+#else
   pinMode(15, OUTPUT);  // LCD power rail (needed on battery)
   digitalWrite(15, HIGH);
+#endif
   lcd.init();
   for (auto* s : {&sprA, &sprB}) {
     s->setColorDepth(16);
     s->setPsram(true);
-    s->createSprite(W, H);
+    s->createSprite(PW, PH);
   }
   displayApplySettings();
 }
@@ -787,9 +873,9 @@ void displayBrightness(uint8_t v) { lcd.setBrightness(v); }
 static bool barOn = false;
 static void drawLinkBar() {
   if (barOn) {
-    lcd.fillRect(0, H - 3, W, 3, nightOn ? lcd.color565(170, 20, 7) : P.accent);
+    lcd.fillRect(0, PH - 3, PW, 3, nightOn ? lcd.color565(170, 20, 7) : P.accent);
   } else {  // restore what's underneath from the current frame
-    lcd.setClipRect(0, H - 3, W, 3);
+    lcd.setClipRect(0, PH - 3, PW, 3);
     cur->pushSprite(0, 0);
     lcd.clearClipRect();
   }
@@ -823,7 +909,7 @@ static void buildNightLut() {
 static void nightify(LGFX_Sprite* s) {
   if (!nightOn || !nightLut) return;
   uint16_t* p = (uint16_t*)s->getBuffer();
-  for (int i = 0; i < W * H; i++) p[i] = nightLut[p[i]];
+  for (int i = 0; i < PW * PH; i++) p[i] = nightLut[p[i]];
 }
 
 bool displayNight(bool on) {
@@ -855,7 +941,7 @@ void displayMessage(const char* label, const String& title, const String& line1,
   } else {
     tracked(s, F_L12, label, M, 24, P.fg, 2);
   }
-  s->drawFastHLine(M, 36, W - 2 * M, P.faint);
+  gHLine(s, M, 36, W - 2 * M, P.faint);
   if (rider) {  // title higher, the cyclist in the middle, the message under it
     wrapCentered(s, F_V22, title, 106, 28, accentTitle ? P.accent : P.fg);
     // the arcade rider, standing still in the middle, pedalling
@@ -877,7 +963,7 @@ void displayMessage(const char* label, const String& title, const String& line1,
 void displaySplash(const String& greeting, const String& footer) {
   LGFX_Sprite* s = nxt;
   s->fillSprite(P.bg);
-  int x = M - FONT_BRAND_INK_LEFT;  // ink starts exactly on the left margin
+  int x = M - (int)lroundf(FONT_BRAND_INK_LEFT / K);  // ink starts exactly on the left margin
   text(s, F_BRAND, "KM", x, 150, P.fg);
   text(s, F_BRAND, "0", x + textW(s, F_BRAND, "KM"), 150, P.accent);
   tracked(s, F_L12, "KILOMETRE ZERO", M, 176, P.dim, 2);
@@ -900,9 +986,9 @@ void displayPage(int index, int direction) {
     for (int f = 1; f <= frames; f++) {
       float t = (float)f / frames;
       float e = 1 - (1 - t) * (1 - t) * (1 - t);  // ease-out cubic
-      int x = (int)roundf(e * W) * direction;
+      int x = (int)roundf(e * PW) * direction;
       cur->pushSprite(-x, 0);
-      nxt->pushSprite(W * direction - x, 0);
+      nxt->pushSprite(PW * direction - x, 0);
     }
     lcd.endWrite();
   }
@@ -912,11 +998,11 @@ void displayPage(int index, int direction) {
 
 // Debug: dump the on-screen sprite over serial as raw RGB565 (big-endian), used by tools/screenshot.py
 void displayDump() {
-  Serial.printf("SHOT %d %d\n", W, H);
+  Serial.printf("SHOT %d %d\n", PW, PH);
   Serial.flush();
   const uint8_t* p = (const uint8_t*)cur->getBuffer();
-  for (int i = 0; i < W * H * 2; i += 2048) {
-    Serial.write(p + i, min(2048, W * H * 2 - i));
+  for (int i = 0; i < PW * PH * 2; i += 2048) {
+    Serial.write(p + i, min(2048, PW * PH * 2 - i));
     Serial.flush();
   }
   Serial.println();

@@ -48,7 +48,7 @@ footer{text-align:center;color:var(--dim);font-size:13px;padding:8px 0 24px}
   <section>
     <h2><span class="n">01</span>What you need</h2>
     <ul>
-      <li>A <b>LilyGO T-Display-S3</b>: the 1.9&Prime; LCD version with 16 MB flash and 8 MB PSRAM (ESP32-S3R8). Not the AMOLED, Long or Pro models.</li>
+      <li>A <b>LilyGO T-Display-S3</b>, either the <b>1.9&Prime; LCD</b> or the <b>1.91&Prime; AMOLED</b> version (16 MB flash, 8 MB PSRAM). Not the Long or Pro models. The touch and Plus versions of the AMOLED haven't been tested.</li>
       <li>A <b>USB-C cable that carries data</b>. Some charging cables don't, and the board then never shows up.</li>
       <li><b>Chrome or Edge on a computer</b> (Mac, Windows, Linux). Safari and Firefox can't talk to USB devices.</li>
     </ul>
@@ -56,17 +56,23 @@ footer{text-align:center;color:var(--dim);font-size:13px;padding:8px 0 24px}
 
   <section>
     <h2><span class="n">02</span>Install</h2>
+    <p><b>Which board?</b> Check the shop listing or the box: <i>T-Display-S3</i> is the LCD, <i>T-Display-S3 AMOLED</i> is the AMOLED. On the board itself, the AMOLED's screen is slightly larger and its blacks are completely off, with no grey glow. Picked the wrong one? Nothing breaks: the screen just stays dark. Flash the other one.</p>
     <ol>
       <li>Plug the board into this computer.</li>
-      <li>Click <b>Install KM0</b> and pick the port named <code>USB JTAG/serial debug unit</code> (on a Mac: <code>cu.usbmodem…</code>).</li>
+      <li>Click the install button for your screen and pick the port named <code>USB JTAG/serial debug unit</code> (on a Mac: <code>cu.usbmodem…</code>).</li>
       <li>On a new board, accept <b>Erase device</b>. When updating a board that's already set up, leave erase <b>off</b> to keep its Wi-Fi and Strava link.</li>
       <li>Wait for <b>Installation complete</b>, then unplug and replug the board (or press <b>RST</b>).</li>
     </ol>
     <div class="row">
-      <esp-web-install-button manifest="firmware/manifest.json">
-        <button slot="activate">Install KM0</button>
+      <esp-web-install-button manifest="firmware/lcd/manifest.json">
+        <button slot="activate">Install KM0 · LCD 1.9&Prime;</button>
         <span slot="unsupported" class="warn">This browser can't flash boards. Open this page in Chrome or Edge on a computer.</span>
         <span slot="not-allowed" class="warn">Flashing needs a secure page (https). Open the published version of this page.</span>
+      </esp-web-install-button>
+      <esp-web-install-button manifest="firmware/amoled/manifest.json">
+        <button slot="activate">Install KM0 · AMOLED 1.91&Prime;</button>
+        <span slot="unsupported"></span>
+        <span slot="not-allowed"></span>
       </esp-web-install-button>
     </div>
     <p class="note">Board not in the list? Hold <b>BOOT</b>, tap <b>RST</b>, release <b>BOOT</b>, then click Install again. After flashing, press <b>RST</b> once.</p>

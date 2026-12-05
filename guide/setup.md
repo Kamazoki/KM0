@@ -85,7 +85,7 @@ Click **Save to display**. Done: you can close the page.
 | **Pages** | Change by themselves every few seconds. |
 | **BOOT** short press | Next page. |
 | **BOOT** hold 2 s | Bluetooth setup again for 10 minutes (to change settings later). |
-| **KEY** (IO14) short press | Night ↔ day by hand. |
+| **KEY** short press | Night ↔ day by hand. |
 | **KEY** hold 1 s | Sync with Strava now. |
 
 - **Updates**: KM0 checks Strava every 15 minutes (adjustable). A new activity slides up as a card for a few seconds:

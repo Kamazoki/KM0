@@ -6,7 +6,7 @@ For anyone with a **bare LilyGO T-Display-S3**. You'll flash KM0 onto it, then s
 
 | Part | Notes |
 |---|---|
-| **LilyGO T-Display-S3** | The **1.9″ LCD** version (170 × 320, ST7789), ESP32-S3 with **16 MB flash and 8 MB PSRAM**. Headers soldered or not, it doesn't matter. ✗ Not the T-Display-S3 *AMOLED*, *Long* or *Pro*: they use different screens. The touch version has the same screen and should work, but it hasn't been tested. |
+| **LilyGO T-Display-S3** | Either the **1.9″ LCD** version (170 × 320) or the **1.91″ AMOLED** version (240 × 536), ESP32-S3 with **16 MB flash and 8 MB PSRAM**. Each has its own firmware build. Headers soldered or not, it doesn't matter. ✗ Not the *Long* or *Pro* models: they use different screens. The touch versions (LCD or AMOLED) and the AMOLED *Plus* haven't been tested. |
 | USB-C cable | It must carry **data**, not just charge. |
 | Power | Any USB charger. A 3.7 V LiPo battery on the JST connector works too, but KM0 is meant to stay plugged in. |
 | Case (optional) | Any T-Display-S3 case. KM0 is used in portrait; the setup page has an *upside down* option if the USB ends up on top. |
@@ -20,7 +20,7 @@ Pick one of these three ways.
 ### A. From the browser (easiest)
 
 1. Plug the board into a computer and open **[kamazoki.github.io/KM0/flash.html](https://kamazoki.github.io/KM0/flash.html)** in **Chrome or Edge**.
-2. Click **Install KM0** and pick the port called `USB JTAG/serial debug unit` (on a Mac: `cu.usbmodem…`).
+2. Click the install button for **your screen**, *LCD 1.9″* or *AMOLED 1.91″*, and pick the port called `USB JTAG/serial debug unit` (on a Mac: `cu.usbmodem…`). Not sure which you have? The shop listing or box says *T-Display-S3* (LCD) or *T-Display-S3 AMOLED*. The wrong one does no harm: the screen just stays dark, so flash the other.
 3. Accept **Erase device** (first install), and wait for *Installation complete*.
 4. Press **RST** or replug. You'll see the KM0 splash, then **SETUP**.
 
@@ -30,14 +30,14 @@ Pick one of these three ways.
 
 ### B. With esptool (command line)
 
-Download the latest `km0-<version>.bin` from the [Releases page](https://github.com/Kamazoki/KM0/releases/latest) (also in [`docs/firmware/`](../docs/firmware)), then:
+Download the file for your screen from the [Releases page](https://github.com/Kamazoki/KM0/releases/latest): `km0-lcd-<version>.bin` or `km0-amoled-<version>.bin` (also in [`docs/firmware/`](../docs/firmware)). Then:
 
 ```bash
 pip install esptool
 ```
 
 ```bash
-esptool.py --chip esp32s3 write_flash 0x0 km0-1.0.1.bin
+esptool.py --chip esp32s3 write_flash 0x0 km0-lcd-1.1.0.bin
 ```
 
 This merged image also clears the settings, which is right for a first install. To update a board **and keep its Wi-Fi and Strava link**, use the browser flasher without *Erase*, or option C.
@@ -52,8 +52,16 @@ pip install platformio
 git clone git@github.com:Kamazoki/KM0.git && cd KM0
 ```
 
+LCD board:
+
 ```bash
-pio run -t upload
+pio run -e tdisplay-s3 -t upload
+```
+
+AMOLED board:
+
+```bash
+pio run -e tdisplay-s3-amoled -t upload
 ```
 
 PlatformIO downloads the ESP32 toolchain and libraries on the first build (a few minutes). Watch the logs with `pio device monitor`.
@@ -82,10 +90,12 @@ Follow **[Set up your KM0](setup.md)** from step 2: Bluetooth, Wi-Fi, Strava, pa
 | `tools/screenshot.py` | Pulls screenshots from a connected KM0 over USB |
 | `tools/release.sh` | Builds the firmware and refreshes `docs/` |
 
+**Two screens, one layout**: pages are drawn on a 170 × 320 logical grid. The LCD build maps it 1:1; the AMOLED build (`-DKM0_AMOLED`, LovyanGFX 1.2.36 with its RM67162 QSPI driver) scales every coordinate by 240/170, uses fonts generated at that size (`src/fonts_amoled/`), and splits the spare height above and below, where AMOLED black is simply off. On the AMOLED the second button is IO21 instead of IO14 (same position on the board).
+
 **Publishing a new version**
 
 1. Bump `FW_VERSION` in `src/app.h`.
-2. Run `tools/release.sh`. It builds, writes `docs/firmware/` (merged image, separate parts and `manifest.json`), and copies the setup page and screenshots into `docs/`.
+2. Run `tools/release.sh`. It builds both boards and writes `docs/firmware/lcd/` and `docs/firmware/amoled/` (merged image, separate parts and `manifest.json` each), and copies the setup page and screenshots into `docs/`.
 3. Commit and push. The web flasher serves the new version.
 
 **Serial debug keys** (115200 baud over USB): `S` screenshot, `N`/`P` next/previous page, `R` sync now, `T` night/day toggle, `X`/`Y` night skin on/off, `C` new-activity card, `F` sync screen, `U` setup screen, `H` splash, `W` pretend the forecast is stale (tests the weather retry). A line of JSON runs a setup command, for example `{"cmd":"status"}`, and `{"cmd":"demo"}` loads sample data (used for these screenshots) until the next reboot.

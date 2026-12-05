@@ -9,7 +9,14 @@
 #include "strava.h"
 #include "net.h"
 
+// Big anti-aliased glyphs are rasterised on the stack by LovyanGFX: give the loop task room.
+SET_LOOP_TASK_STACK_SIZE(32 * 1024);
+
+#ifdef KM0_AMOLED
+static const int BTN_PREV = 0, BTN_NEXT = 21;  // AMOLED board: the second button is on IO21
+#else
 static const int BTN_PREV = 0, BTN_NEXT = 14;
+#endif
 static const uint32_t BLE_WINDOW_MS = 10UL * 60 * 1000;
 
 static String devName;
@@ -493,6 +500,8 @@ void loop() {
   }
 
   int p = pollButton(bPrev), n = pollButton(bNext);
+  if (p) Serial.printf("[button] BOOT (IO%d) %s\n", BTN_PREV, p == 2 ? "hold" : "press");
+  if (n) Serial.printf("[button] KEY (IO%d) %s\n", BTN_NEXT, n == 2 ? "hold" : "press");
   while (Serial.available()) {  // debug: S = screenshot, H = boot splash, N/P = next/previous page, R = sync, X/Y = night on/off
     int c = Serial.read();
     if (c == '{') {  // a JSON command, same protocol as the Bluetooth setup page
