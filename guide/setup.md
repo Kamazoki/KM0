@@ -104,12 +104,16 @@ On the **AMOLED**:
 
 ![The pages on the AMOLED](img/amoled/gallery.png)
 
+**Last ride** draws your newest ride's route in orange, with the segments in white. Below it are the three best segment results, closest to the KOM first: a solid **KOM** badge when you took it, **2ND** to **10TH** for a top-10 placing, **PR** for a personal best. Underneath each is your time and how far off the KOM you were, in orange when it was within 5% (a KOM in reach). Rides recorded without GPS show no route. **Lifetime** shows Strava's all-time totals; Strava only counts activities whose visibility is set to *Everyone*, so private rides are missing from it.
+
 On the **LCD**:
 
 | | | | |
 |:-:|:-:|:-:|:-:|
 | <img src="img/today.png" width="150"><br>Today | <img src="img/week.png" width="150"><br>This week | <img src="img/month.png" width="150"><br>This month | <img src="img/year.png" width="150"><br>This year (+ goal) |
 | <img src="img/power.png" width="150"><br>Best power | <img src="img/weather.png" width="150"><br>Weather today | <img src="img/arcade.png" width="150"><br>Arcade rider | |
+
+The LCD also has the *Last ride* (route and two segments) and *Lifetime* pages, in the same compact style.
 
 The orange bar under each title shows how much of the day, week, month or year has gone by. *Moving time* is the time in motion, as on Strava. Best power is computed by KM0 from your power-meter rides over the last 30 days (or 90 days, or the calendar month: *Best power over* in the setup page). Rides without a power meter, like most e-bike commutes, don't count.
 

@@ -6,11 +6,11 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
-#define FW_VERSION "1.3.1"
+#define FW_VERSION "1.4.0"
 
 // ---------- pages ----------
 enum Sport : uint8_t { SP_ALL = 0, SP_RIDE, SP_RUN, SP_SWIM, SP_WALK, SP_COUNT };
-enum PageType : uint8_t { PG_WEEK = 0, PG_MONTH, PG_YEAR, PG_POWER, PG_TODAY, PG_WEATHER, PG_ARCADE, PG_COUNT };
+enum PageType : uint8_t { PG_WEEK = 0, PG_MONTH, PG_YEAR, PG_POWER, PG_TODAY, PG_WEATHER, PG_ARCADE, PG_LAST, PG_LIFE, PG_COUNT };
 
 struct PageDef {
   uint8_t type;
@@ -95,6 +95,45 @@ struct Weather {
   uint8_t hourP[24] = {0}; // precipitation probability by hour, %
 };
 extern Weather weather;  // guarded by dataMutex
+
+// Last ride page: the newest activity (of the page's sport) with its route and segment results
+constexpr int ROUTE_MAX = 400;  // route points kept (Strava's summary polyline, thinned)
+struct SegResult {
+  char name[40];
+  int32_t time;     // your elapsed time, s
+  int32_t komTime;  // the segment's KOM (or QOM) time, s; 0 = unknown
+  uint8_t komRank;  // 1 = fastest ever, 2..10 = top 10 overall, 0 = neither
+  uint8_t prRank;   // 1..3 = your best / 2nd / 3rd time, 0 = neither
+  uint16_t a, b;    // stretch of the route it covers (indices into LastRide::pts)
+};
+struct LastRide {
+  bool valid = false;
+  bool detailed = false;  // segments + kudos fetched
+  bool qom = false;       // compare with the QOM (athlete profile says female)
+  Act act = {};
+  uint16_t kudos = 0;
+  uint16_t nPts = 0;
+  float pts[ROUTE_MAX][2];  // x east, y south, same scale on both axes (arbitrary units)
+  uint16_t segCount = 0;    // segments ridden
+  uint8_t koms = 0;         // ...of which fastest ever
+  uint8_t nSegs = 0;        // best results kept below, closest to the KOM first
+  SegResult segs[3];
+};
+extern LastRide lastRide;  // guarded by dataMutex
+
+// Lifetime page: all-time totals from /athletes/{id}/stats (activities visible to Everyone only)
+struct Totals3 {
+  uint32_t count;
+  float dist, elev;  // metres
+  int32_t secs;
+};
+struct Lifetime {
+  bool valid = false;
+  Totals3 ride = {}, run = {}, swim = {};
+  float longest = 0, biggestClimb = 0;  // rides, metres
+  time_t at = 0;
+};
+extern Lifetime lifetime;  // guarded by dataMutex
 
 // newest activity found by the last sync that wasn't there before (guarded by dataMutex)
 extern Act newAct;

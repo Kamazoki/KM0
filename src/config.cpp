@@ -5,6 +5,8 @@ Config cfg;
 DataSet data;
 Weather weather;
 Act newAct;
+LastRide lastRide;
+Lifetime lifetime;
 int newActCount = 0;
 SemaphoreHandle_t dataMutex = nullptr;
 SemaphoreHandle_t netMutex = nullptr;
@@ -16,12 +18,13 @@ volatile bool demoMode = false;
 const uint16_t POWER_SECS[N_POWER] = {5, 15, 30, 60, 120, 300, 600, 1200, 1800, 3600};
 const char* const POWER_LABELS[N_POWER] = {"5s", "15s", "30s", "1m", "2m", "5m", "10m", "20m", "30m", "60m"};
 const char* const SPORT_KEYS[SP_COUNT] = {"all", "ride", "run", "swim", "walk"};
-const char* const PAGE_KEYS[PG_COUNT] = {"week", "month", "year", "power", "today", "weather", "arcade"};
+const char* const PAGE_KEYS[PG_COUNT] = {"week", "month", "year", "power", "today", "weather", "arcade", "last", "lifetime"};
 
 static Preferences prefs;
 
 static void defaultPages() {
-  cfg.pages = {{PG_TODAY, SP_ALL}, {PG_WEEK, SP_ALL}, {PG_MONTH, SP_ALL}, {PG_YEAR, SP_ALL}, {PG_POWER, SP_RIDE}, {PG_WEATHER, SP_ALL}, {PG_ARCADE, SP_ALL}};
+  cfg.pages = {{PG_TODAY, SP_ALL},  {PG_LAST, SP_RIDE},    {PG_WEEK, SP_ALL},   {PG_MONTH, SP_ALL}, {PG_YEAR, SP_ALL},
+               {PG_LIFE, SP_RIDE}, {PG_POWER, SP_RIDE}, {PG_WEATHER, SP_ALL}, {PG_ARCADE, SP_ALL}};
 }
 
 static int keyIndex(const char* const* keys, int n, const char* k) {
@@ -98,8 +101,20 @@ void configLoad() {
   }
   if (pgv < 3 && pages.length()) {  // v3 added the arcade rider (last)
     cfg.pages.push_back({PG_ARCADE, SP_ALL});
-    configSave();
   }
+  if (pgv < 4 && pages.length()) {  // v4 added Last ride (after Today) and Lifetime (after This year)
+    auto at = [](uint8_t type) {
+      for (size_t i = 0; i < cfg.pages.size(); i++)
+        if (cfg.pages[i].type == type) return (int)i;
+      return -1;
+    };
+    int t = at(PG_TODAY);
+    cfg.pages.insert(cfg.pages.begin() + (t >= 0 ? t + 1 : 0), {PG_LAST, SP_RIDE});
+    int y = at(PG_YEAR), p = at(PG_POWER);
+    int pos = y >= 0 ? y + 1 : p >= 0 ? p : (int)cfg.pages.size();
+    cfg.pages.insert(cfg.pages.begin() + pos, {PG_LIFE, SP_RIDE});
+  }
+  if (pgv < 4 && pages.length()) configSave();
 }
 
 void configSave() {
@@ -123,7 +138,7 @@ void configSave() {
   prefs.putUShort("pwin", cfg.powerDays);
   prefs.putBool("led1", cfg.ledV1);
   prefs.putString("pages", pagesToJson());
-  prefs.putUChar("pgv", 3);
+  prefs.putUChar("pgv", 4);
   prefs.putFloat("lat", cfg.lat);
   prefs.putFloat("lon", cfg.lon);
   prefs.putString("place", cfg.place);

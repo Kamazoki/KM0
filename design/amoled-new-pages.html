@@ -1,0 +1,148 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KM0 New Pages</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;800&display=swap" rel="stylesheet">
+<style>
+/* Mockups of the bespoke AMOLED layouts, at the panel's real size (240 x 536). Sample data. */
+:root{--bg:#ededed;--ink:#111;--dim:#707072;
+  --sbg:#000;--sfg:#f2f2f0;--sdim:#8a8a88;--sfaint:#303030;--sacc:#ff641e;
+  font-family:Inter,"Helvetica Neue",Helvetica,Arial,sans-serif;color-scheme:light}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink)}
+body{padding:24px 16px 48px;-webkit-font-smoothing:antialiased}
+header{max-width:1200px;margin:0 auto 24px}
+h1{font-weight:800;font-size:32px;letter-spacing:-.03em;margin:0 0 6px}
+header p{color:var(--dim);margin:0;max-width:70ch;line-height:1.5}
+.grid{max-width:1200px;margin:0 auto;display:flex;flex-wrap:wrap;gap:28px 22px}
+figure{margin:0;display:flex;flex-direction:column;gap:10px;width:260px}
+figcaption{font-size:13px;line-height:1.45;color:#333}
+figcaption b{display:block;font-size:14px;color:var(--ink)}
+.dev{padding:6px;background:#0a0a0a;border-radius:8px;box-shadow:0 0 0 1px #cacacb;width:fit-content}
+.s{width:240px;height:536px;background:var(--sbg);color:var(--sfg);position:relative;overflow:hidden;font-family:Inter,sans-serif}
+.s *{position:absolute;white-space:nowrap}
+.lab{left:20px;font-size:15px;font-weight:500;letter-spacing:.17em}
+.tag{right:20px;font-size:15px;font-weight:500;letter-spacing:.17em;color:var(--sdim)}
+.sub{left:20px;font-size:13px;letter-spacing:.09em;color:var(--sdim)}
+.u{font-size:14px;font-weight:500;letter-spacing:.17em;color:var(--sdim)}
+.tiny{font-size:12px;letter-spacing:.08em;color:var(--sdim)}
+.rule{left:20px;right:20px;height:1px;background:var(--sfaint)}
+.bar{left:20px;height:3px;background:var(--sacc)}
+.hero{left:16px;font-weight:300;line-height:1;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.v{font-size:31px;font-variant-numeric:tabular-nums}
+.v small{font-size:18px;color:var(--sdim)}
+.m{font-size:24px;font-variant-numeric:tabular-nums}
+.m small{font-size:15px;color:var(--sdim)}
+.r{text-align:right}
+.chip{border-radius:1px}
+.s small,.s span{position:static}
+</style>
+</head>
+<body>
+<header>
+  <h1>KM0 on the AMOLED: last ride + lifetime</h1>
+  <p>Two candidate pages, at the panel's real size (240 × 536) with sample data and a made-up route. The last ride costs no extra Strava calls (the route line ships with the activity list). The lifetime page costs one call a day (<code>/athletes/{id}/stats</code>).</p>
+</header>
+<div class="grid" id="grid"></div>
+
+<script>
+const W=240, H=536, M=20, IW=W-2*M;
+const el=(cls,style,html="")=>`<div class="${cls}" style="${style}">${html}</div>`;
+const head=(lab,sub,tag,prog)=>el("lab","top:28px",lab)+(tag?el("tag","top:28px",tag):"")+el("sub","top:52px",sub)
+  +el("rule","top:78px")+(prog!=null?el("bar",`top:77px;width:${Math.round(IW*prog)}px`):"");
+const stats=(y,items)=>el("rule",`top:${y}px`)+items.map((it,i)=>{
+  const x=i===0?`left:${M}px`:i===items.length-1?`right:${M}px;text-align:right`:`left:${M+IW/2-40}px;width:80px;text-align:center`;
+  return el("tiny",`top:${y+16}px;${x}`,it[0])+el("m",`top:${y+34}px;${x}`,it[1]);
+}).join("");
+const bars=(y,h,vals,labels,hi)=>{
+  const n=vals.length, gap=n>14?3:8, bw=(IW-gap*(n-1))/n, mx=Math.max(...vals,1);
+  return vals.map((v,i)=>{const bh=v?Math.max(2,Math.round(v/mx*h)):1;
+    return el("chip",`left:${M+i*(bw+gap)}px;top:${y+h-bh}px;width:${bw}px;height:${bh}px;background:${i===hi?"var(--sacc)":v?"var(--sfg)":"var(--sfaint)"}`);}).join("")
+   +(labels?labels.map((l,i)=>el("tiny",`left:${M+i*(bw+gap)}px;width:${bw}px;top:${y+h+8}px;text-align:center;${i===hi?"color:var(--sacc)":""}`,l)).join(""):"");
+};
+const screens=[];
+// a made-up loop, as Strava's summary_polyline would decode it, normalised to a box
+const route=(()=>{const wp=[[0,0],[.3,-.05],[.55,-.3],[.6,-.62],[.82,-.8],[1.1,-.78],[1.25,-.55],[1.5,-.5],[1.62,-.2],[1.45,.05],[1.5,.35],[1.25,.55],[.95,.5],[.78,.7],[.45,.66],[.3,.4],[.08,.3],[0,0]];
+  let s=11;const rnd=()=>((s=s*16807%2147483647)/2147483647-.5);const pts=[];
+  for(let i=0;i<wp.length-1;i++){const [a,b]=[wp[i],wp[i+1]];
+    for(let t=0;t<1;t+=.1){const w=Math.sin(t*Math.PI)*.025;pts.push([a[0]+(b[0]-a[0])*t+rnd()*w,a[1]+(b[1]-a[1])*t+rnd()*w]);}}
+  pts.push(wp[wp.length-1]);return pts;})();
+const fit=(pts,x,y,w,h)=>{const xs=pts.map(p=>p[0]),ys=pts.map(p=>p[1]),
+  mnx=Math.min(...xs),mxx=Math.max(...xs),mny=Math.min(...ys),mxy=Math.max(...ys),k=Math.min(w/(mxx-mnx),h/(mxy-mny)),
+  ox=x+(w-(mxx-mnx)*k)/2, oy=y+(h-(mxy-mny)*k)/2;return pts.map(p=>[ox+(p[0]-mnx)*k, oy+(p[1]-mny)*k]);};
+const line=(pts,col,w)=>`<polyline fill="none" stroke="${col}" stroke-width="${w}" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(p=>p[0].toFixed(1)+","+p[1].toFixed(1)).join(" ")}"/>`;
+const svg=inner=>`<svg style="left:0;top:0" width="240" height="536">${inner}</svg>`;
+const dot=(p,col,r)=>`<circle cx="${p[0]}" cy="${p[1]}" r="${r}" fill="${col}"/>`;
+
+// LAST RIDE A+: route first, with segment results and the closest KOMs
+{const p=fit(route,M+6,96,IW-12,140);
+ const segs=[[22,40],[74,88],[126,138]];
+ const badge=(t,kind)=>{const st=kind==="kom"?"background:var(--sacc);color:#000":kind==="top"?"box-shadow:inset 0 0 0 1.5px var(--sacc);color:var(--sacc)":"box-shadow:inset 0 0 0 1.5px var(--sdim);color:var(--sfg)";
+   return `font-size:11px;font-weight:600;letter-spacing:.06em;padding:3px 0;width:34px;text-align:center;border-radius:3px;${st}`;};
+ const rows=[["KOM","kom","Rue du Moulin","1:48","NEW KOM",true],
+             ["2ND","top","Côte de la Butte","4:30","+0:06 TO KOM",true],
+             ["PR","pr","Bois sprint","0:52","+0:41 TO KOM",false]];
+screens.push(["Last ride · route + segments",
+ "Same page with the ride's segments. Their stretches are drawn in white on the route. The list shows the three best results, sorted by gap to the KOM, so near misses (\"+0:06 TO KOM\") come up in orange. Costs about 4 Strava calls per new ride: one for the ride's segment results, one per segment for its KOM time.",
+ head("LAST RIDE","SAT 5 DEC · COFFEE LOOP","RIDE",null)
+ +svg(line(p,"var(--sacc)",2.5)+segs.map(([a,b])=>line(p.slice(a,b+1),"var(--sfg)",3.5)).join("")+dot(p[0],"var(--sfg)",4))
+ +el("hero","top:250px;font-size:62px","42.3")+el("u","left:20px;top:318px","KILOMETRES")
+ +el("tiny","right:20px;top:250px","TIME")+el("m r","right:20px;top:264px","1<small>h</small> 41<small>m</small>")
+ +el("tiny","right:20px;top:298px","CLIMB")+el("m r","right:20px;top:312px;font-size:20px","412<small> m</small>")
+ +el("rule","top:350px")+el("tiny","left:20px;top:362px","SEGMENTS")+el("tiny","right:20px;top:362px","18 · 1 KOM")
+ +rows.map((r,i)=>{const y=388+i*40;
+   return el("",`left:20px;top:${y+1}px;${badge(r[0],r[1])}`,r[0])
+    +el("",`left:64px;top:${y}px;font-size:15px;color:var(--sfg);width:110px;overflow:hidden;text-overflow:ellipsis`,r[2])
+    +el("",`right:20px;top:${y}px;font-size:15px;font-variant-numeric:tabular-nums`,r[3])
+    +el("tiny",`left:64px;top:${y+19}px;${r[5]?"color:var(--sacc)":""}`,r[4]);}).join("")
+ +el("tiny","left:20px;top:510px","231 W  ·  ♥ 14  ·  2 PRs")
+]);}
+
+// LAST RIDE A: route on top, numbers below
+{const p=fit(route,M+6,100,IW-12,190);
+screens.push(["Last ride · route first",
+ "The route of your latest ride as a thin orange line, start marked by a white dot. Underneath: distance, then time and climb, then power, kudos and PRs on one line. No extra Strava calls.",
+ head("LAST RIDE","SAT 5 DEC · COFFEE LOOP","RIDE",null)
+ +svg(line(p,"var(--sacc)",2.5)+dot(p[0],"var(--sfg)",4))
+ +el("hero","top:306px;font-size:72px","42.3")+el("u","left:20px;top:388px","KILOMETRES")
+ +stats(420,[["TIME","1<small>h</small> 41<small>m</small>"],["CLIMB","412<small> m</small>"]])
+ +el("tiny","left:20px;top:496px","231 W  ·  ♥ 14 KUDOS")
+ +el("","right:20px;top:494px;font-size:15px;color:var(--sacc);font-weight:500;text-align:right","2 PRs")
+]);}
+
+// LAST RIDE B: the map is the page, numbers sit on it
+{const p=fit(route,M,96,IW,300);
+screens.push(["Last ride · map-led",
+ "Variant: the route takes most of the screen, like a little poster of the ride. Distance and time sit quietly at the bottom.",
+ head("LAST RIDE","SAT 5 DEC · COFFEE LOOP","",null)
+ +svg(line(p,"#3a1606",9)+line(p,"var(--sacc)",2.5)+dot(p[0],"var(--sfg)",4.5))
+ +el("rule","top:420px")
+ +el("tiny","left:20px;top:436px","DISTANCE")+el("tiny","right:20px;top:436px;text-align:right","TIME")
+ +el("v","left:20px;top:454px","42.3<small> km</small>")+el("v r","right:20px;top:454px","1<small>h</small> 41<small>m</small>")
+ +el("tiny","left:20px;top:504px","412 M  ·  231 W  ·  ♥ 14  ·  <span style=\"color:var(--sacc)\">2 PRs</span>")
+]);}
+
+// LIFETIME
+const earth=48213/40075;
+screens.push(["Lifetime",
+ "All-time ride totals from Strava. The bar shows progress around the equator (40 075 km): here 1.2 laps, so the second lap is 20% done. One call a day.",
+ head("LIFETIME","2 318 RIDES","RIDE",null)
+ +el("hero","top:108px;font-size:66px","48 213")+el("u","left:20px;top:190px","KILOMETRES")
+ +el("tiny","left:20px;top:240px","AROUND THE EARTH")+el("tiny","right:20px;top:240px;color:var(--sacc)",earth.toFixed(2)+"×")
+ +el("",`left:20px;top:266px;width:${IW}px;height:2px;background:var(--sfaint)`)
+ +el("",`left:20px;top:265px;width:${Math.round(IW*(earth%1))}px;height:4px;background:var(--sacc)`)
+ +el("",`left:20px;top:262px;width:2px;height:10px;background:var(--sfg)`)+el("tiny","left:20px;top:280px","LAP 2")
+ +stats(320,[["MOVING TIME","2 041<small> h</small>"],["CLIMB","512<small> km</small>"]])
+ +el("tiny","left:20px;top:404px","= 57.9 × EVEREST")
+ +el("rule","top:432px")
+ +el("tiny","left:20px;top:448px","LONGEST")+el("tiny","right:20px;top:448px;text-align:right","MOST CLIMB")
+ +el("m","left:20px;top:466px","214<small> km</small>")+el("m r","right:20px;top:466px","3 120<small> m</small>")
+]);
+
+document.getElementById("grid").innerHTML=screens.map(([t,c,h])=>`<figure><div class="dev"><div class="s">${h}</div></div><figcaption><b>${t}</b>${c}</figcaption></figure>`).join("");
+</script>
+</body>
+</html>

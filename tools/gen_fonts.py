@@ -19,7 +19,8 @@ FONT_DIR = os.path.join(ROOT, "tools", "fonts")
 OUT_DIR = os.path.join(ROOT, "src", "fonts")
 
 ASCII = "".join(chr(c) for c in range(0x20, 0x7F))
-EXTRA = "·—–° "  # · — – ° thin-space
+# · — – ° thin-space, then Latin-1 letters and typographic quotes, so names like "Côte" or "Straße" render
+EXTRA = "·—–° " + "".join(chr(c) for c in range(0xC0, 0x100)) + "’‘“”…ŒœŸ€"
 DIGITS = "0123456789.,:\u2009 -\u2014\u00b0%"
 
 BRAND = "KM0"  # splash wordmark, sized to fill the 142 px between the margins

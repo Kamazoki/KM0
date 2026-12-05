@@ -80,7 +80,7 @@ Follow **[Set up your KM0](setup.md)** from step 2: Bluetooth, Wi-Fi, Strava, pa
 |---|---|
 | `src/main.cpp` | State machine, buttons, carousel, Bluetooth commands |
 | `src/display.cpp` | All rendering: pages, weather icons, arcade rider, night skin, cards |
-| `src/strava.cpp` | OAuth, incremental activity sync, power curves, flash caches |
+| `src/strava.cpp` | OAuth, incremental activity sync, power curves, last ride (route, segments, KOM times), lifetime totals, flash caches |
 | `src/weather.cpp` | Open-Meteo forecast and IP-based location |
 | `src/ble_setup.cpp` | Bluetooth (NimBLE) service used by the setup page |
 | `src/config.cpp` | Settings stored in flash (NVS) |
@@ -90,7 +90,7 @@ Follow **[Set up your KM0](setup.md)** from step 2: Bluetooth, Wi-Fi, Strava, pa
 | `tools/screenshot.py` | Pulls screenshots from a connected KM0 over USB |
 | `tools/release.sh` | Builds the firmware and refreshes `docs/` |
 
-**Two screens**: the AMOLED build (`-DKM0_AMOLED`, LovyanGFX 1.2.36 with its RM67162 QSPI driver) draws its own pages natively at 240 × 536 (`aRender*` in `src/display.cpp`, designed in `design/amoled-mockups.html`), with extra font sizes in `src/fonts_amoled/`. The LCD build keeps the compact pages on a 170 × 320 grid; the shared screens (setup, splash, arcade) are drawn on that grid and scaled to fill the AMOLED. On the AMOLED the second button is IO21 instead of IO14 (same position on the board), and on V1 boards IO38 drives the green LED (setup page option: off, blinking on Bluetooth connect and new rides). On V2 boards IO38 powers the screen, which is why that option is off by default.
+**Two screens**: the AMOLED build (`-DKM0_AMOLED`, LovyanGFX 1.2.36 with its RM67162 QSPI driver) draws its own pages natively at 240 × 536 (`aRender*` in `src/display.cpp`, designed in `design/amoled-mockups.html` and `design/amoled-new-pages.html`), with extra font sizes in `src/fonts_amoled/`. The LCD build keeps the compact pages on a 170 × 320 grid; the shared screens (setup, splash, arcade) are drawn on that grid and scaled to fill the AMOLED. On the AMOLED the second button is IO21 instead of IO14 (same position on the board), and on V1 boards IO38 drives the green LED (setup page option: off, blinking on Bluetooth connect and new rides). On V2 boards IO38 powers the screen, which is why that option is off by default.
 
 **Publishing a new version**
 
@@ -106,5 +106,7 @@ Follow **[Set up your KM0](setup.md)** from step 2: Bluetooth, Wi-Fi, Strava, pa
 - The KM0 exchanges the Strava code itself and keeps the refresh token in flash (NVS).
 - Sync: a full download of the year once a day, otherwise only the last few days (1 request). Activities are cached in LittleFS, so numbers show right after boot.
 - Best power: KM0 fetches each new power-meter ride's watts stream once, computes the best averages for 10 durations, and caches the result.
+- Last ride: when a new activity arrives, KM0 fetches it once in full (route and segment efforts with their KOM and PR ranks), then the KOM time of up to 8 of its segments (best placings first), keeping the 3 closest to the KOM. That's at most 9 requests per new ride; KOM times are reused for the rest of the session.
+- Lifetime: `/athletes/{id}/stats`, once a day. Both are cached in LittleFS (`/extra.bin`) and only fetched when their page is in the carousel.
 - TLS is verified against bundled root certificates (`src/certs.h`).
 - Font: [Inter](https://rsms.me/inter/) (SIL Open Font License).

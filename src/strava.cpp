@@ -26,10 +26,12 @@ static std::vector<PowerRec> pcache;
 static const char* PCACHE_FILE = "/power.bin";
 
 static void actsCacheLoad();
+static void extraLoad();
 
 void powerCacheInit() {
   if (!LittleFS.begin(true)) return;
   actsCacheLoad();
+  extraLoad();
   File f = LittleFS.open(PCACHE_FILE, "r");
   if (!f) return;
   PowerRec r;
@@ -98,13 +100,58 @@ static void actsCacheSave() {
   f.close();
 }
 
-void powerCacheClear() {  // forget everything downloaded (new account / factory reset)
+// ---------- last ride + lifetime (LittleFS) ----------
+static const char* EXTRA_FILE = "/extra.bin";
+static const uint32_t EXTRA_MAGIC = 0x4B4D3031;  // "KM01"; bump when LastRide or Lifetime change
+struct ExtraFile {
+  uint32_t magic;
+  LastRide ride;
+  Lifetime life;
+};
+
+static void extraLoad() {
+  File f = LittleFS.open(EXTRA_FILE, "r");
+  if (!f) return;
+  ExtraFile* e = (ExtraFile*)ps_malloc(sizeof(ExtraFile));
+  if (e && f.read((uint8_t*)e, sizeof(ExtraFile)) == sizeof(ExtraFile) && e->magic == EXTRA_MAGIC) {
+    xSemaphoreTake(dataMutex, portMAX_DELAY);
+    lastRide = e->ride;
+    lifetime = e->life;
+    xSemaphoreGive(dataMutex);
+  }
+  free(e);
+  f.close();
+}
+
+static void extraSave() {
+  ExtraFile* e = (ExtraFile*)ps_malloc(sizeof(ExtraFile));
+  if (!e) return;
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  e->magic = EXTRA_MAGIC;
+  e->ride = lastRide;
+  e->life = lifetime;
+  xSemaphoreGive(dataMutex);
+  File f = LittleFS.open(EXTRA_FILE, "w");
+  if (f) {
+    f.write((const uint8_t*)e, sizeof(ExtraFile));
+    f.close();
+  }
+  free(e);
+}
+
+void powerCacheClear() {
+  LittleFS.remove(EXTRA_FILE);
+  xSemaphoreTake(dataMutex, portMAX_DELAY);
+  lastRide.valid = false;
+  lifetime.valid = false;
+  xSemaphoreGive(dataMutex);  // forget everything downloaded (new account / factory reset)
   pcache.clear();
   LittleFS.remove(PCACHE_FILE);
   LittleFS.remove(ACTS_FILE);
   lastFull = 0;
   coveredFrom = INT64_MAX;
 }
+
 
 static PowerRec* cacheFind(uint64_t id) {
   for (auto& r : pcache)
@@ -411,6 +458,304 @@ static int fetchPower(uint64_t id, uint16_t best[N_POWER], String& err) {
   return 200;
 }
 
+
+// ---------- last ride: route, segments, KOM times ----------
+static uint64_t athleteId = 0;
+static char athleteSex = 'M';
+
+static int fetchAthlete(String& err) {
+  if (athleteId) return 200;
+  WiFiClientSecure client;
+  HTTPClient http;
+  int code = apiGet(http, client, "/athlete");
+  if (code == 200) {
+    JsonDocument filter, doc;
+    filter["id"] = true;
+    filter["sex"] = true;
+    if (!deserializeJson(doc, http.getStream(), DeserializationOption::Filter(filter))) {
+      athleteId = doc["id"].as<uint64_t>();
+      const char* sx = doc["sex"] | "M";
+      athleteSex = sx[0] == 'F' ? 'F' : 'M';
+    }
+  } else err = "athlete: HTTP " + String(code);
+  http.end();
+  return athleteId ? 200 : code;
+}
+
+// "4:12", "1:02:03" or "45s" -> seconds
+static int32_t parseClock(const char* t) {
+  if (!t || !*t) return 0;
+  int32_t v = 0, part = 0;
+  for (const char* p = t; *p; p++) {
+    if (isdigit((unsigned char)*p)) part = part * 10 + (*p - '0');
+    else if (*p == ':') v = (v + part) * 60, part = 0;
+  }
+  return v + part;
+}
+
+// Google encoded polyline -> projected points (x east, y south, equal scale), thinned to ROUTE_MAX
+static uint16_t decodeRoute(const char* enc, float (*out)[2]) {
+  if (!enc || !*enc) return 0;
+  size_t n = 0;
+  for (const char* p = enc; *p; p++) n += ((*p - 63) & 0x20) == 0;  // a value ends on each byte < 0x20
+  size_t pts = n / 2;
+  if (pts < 2) return 0;
+  int step = (pts + ROUTE_MAX - 1) / ROUTE_MAX;
+  int32_t lat = 0, lon = 0;
+  float k = 0;
+  uint16_t m = 0;
+  size_t i = 0;
+  const char* p = enc;
+  while (*p) {
+    int32_t d[2];
+    for (int c = 0; c < 2; c++) {
+      int32_t r = 0, sh = 0, b;
+      do {
+        if (!*p) return m;
+        b = *p++ - 63;
+        r |= (b & 0x1f) << sh;
+        sh += 5;
+      } while (b >= 0x20);
+      d[c] = (r & 1) ? ~(r >> 1) : (r >> 1);
+    }
+    lat += d[0];
+    lon += d[1];
+    if (i == 0) k = cosf(lat * 1e-5f * (float)M_PI / 180);
+    if ((i % step == 0 || !*p) && m < ROUTE_MAX) {
+      out[m][0] = lon * 1e-5f * k;
+      out[m][1] = -lat * 1e-5f;
+      m++;
+    }
+    i++;
+  }
+  return m;
+}
+
+static int nearestPt(const LastRide& r, float lat, float lon, int from) {
+  if (!r.nPts) return 0;
+  float k = 0;
+  // recover the projection factor from the first point's latitude
+  float lat0 = -r.pts[0][1];
+  k = cosf(lat0 * (float)M_PI / 180);
+  float x = lon * k, y = -lat, best = 1e30f;
+  int bi = from;
+  for (int i = from; i < r.nPts; i++) {
+    float dx = r.pts[i][0] - x, dy = r.pts[i][1] - y, d = dx * dx + dy * dy;
+    if (d < best) best = d, bi = i;
+  }
+  return bi;
+}
+
+static int32_t komCache(uint64_t seg, int32_t set = -1) {  // segment id -> KOM time, kept for this session
+  static std::vector<std::pair<uint64_t, int32_t>> c;
+  for (auto& e : c)
+    if (e.first == seg) return set >= 0 ? (e.second = set) : e.second;
+  if (set >= 0) {
+    if (c.size() > 64) c.erase(c.begin());
+    c.push_back({seg, set});
+    return set;
+  }
+  return -1;
+}
+
+static int fetchKom(uint64_t seg, int32_t& out, String& err) {
+  int32_t c = komCache(seg);
+  if (c >= 0) return out = c, 200;
+  WiFiClientSecure client;
+  HTTPClient http;
+  int code = apiGet(http, client, "/segments/" + String((unsigned long long)seg));
+  if (code == 200) {
+    JsonDocument filter, doc;
+    filter["xoms"] = true;
+    size_t len;
+    char* body = readBody(http, len, err);
+    if (body && !deserializeJson(doc, body, len, DeserializationOption::Filter(filter))) {
+      out = parseClock(doc["xoms"][athleteSex == 'F' ? "qom" : "kom"] | "");
+      if (!out) out = parseClock(doc["xoms"]["overall"] | "");
+      komCache(seg, out);
+    }
+    free(body);
+  } else err = "segment: HTTP " + String(code);
+  http.end();
+  return code;
+}
+
+static const int MAX_KOM_LOOKUPS = 8;
+
+// details of the newest activity: route, kudos, segment efforts (+ the KOM time of the best ones)
+static int fetchLastRide(const Act& a, LastRide& r, String& err) {
+  r.valid = true;
+  r.act = a;
+  r.detailed = false;
+  r.nPts = r.segCount = r.koms = r.nSegs = 0;
+  r.kudos = 0;
+  WiFiClientSecure client;
+  HTTPClient http;
+  int code = apiGet(http, client, "/activities/" + String((unsigned long long)a.id) + "?include_all_efforts=true");
+  if (code != 200) {
+    err = "activity: HTTP " + String(code);
+    http.end();
+    return code;
+  }
+  size_t len;
+  char* body = readBody(http, len, err);
+  http.end();
+  if (!body) return -201;
+  JsonDocument filter;
+  filter["kudos_count"] = true;
+  filter["map"]["summary_polyline"] = true;
+  JsonObject fe = filter["segment_efforts"].add<JsonObject>();
+  for (const char* k : {"name", "elapsed_time", "kom_rank", "pr_rank"}) fe[k] = true;
+  fe["segment"]["id"] = true;
+  fe["segment"]["start_latlng"] = true;
+  fe["segment"]["end_latlng"] = true;
+  JsonDocument doc(&spiram);
+  DeserializationError e = deserializeJson(doc, body, len, DeserializationOption::Filter(filter));
+  free(body);
+  if (e) {
+    err = String("activity json: ") + e.c_str();
+    return -200;
+  }
+  r.kudos = doc["kudos_count"] | 0;
+  r.qom = athleteSex == 'F';
+  r.nPts = decodeRoute(doc["map"]["summary_polyline"] | "", r.pts);
+
+  struct Cand {
+    JsonObject o;
+    int score;
+  };
+  std::vector<Cand> cands;
+  for (JsonObject se : doc["segment_efforts"].as<JsonArray>()) {
+    r.segCount++;
+    int kr = se["kom_rank"] | 0, pr = se["pr_rank"] | 0;
+    if (kr == 1) r.koms++;
+    // look up the KOM for the best placings first, then PRs, then the rest (in ride order)
+    int score = kr ? kr : pr ? 10 + pr : 100;
+    cands.push_back({se, score});
+  }
+  std::stable_sort(cands.begin(), cands.end(), [](const Cand& x, const Cand& y) { return x.score < y.score; });
+  if (cands.size() > MAX_KOM_LOOKUPS) cands.resize(MAX_KOM_LOOKUPS);
+
+  std::vector<SegResult> res;
+  for (auto& c : cands) {
+    SegResult s = {};
+    strlcpy(s.name, c.o["name"] | "", sizeof(s.name));
+    s.time = c.o["elapsed_time"] | 0;
+    s.komRank = c.o["kom_rank"] | 0;
+    s.prRank = c.o["pr_rank"] | 0;
+    uint64_t sid = c.o["segment"]["id"].as<uint64_t>();
+    if (sid) {
+      int kc = fetchKom(sid, s.komTime, err);
+      if (kc == 429) return 429;
+    }
+    JsonArray st = c.o["segment"]["start_latlng"], en = c.o["segment"]["end_latlng"];
+    if (r.nPts && st.size() == 2 && en.size() == 2) {
+      s.a = nearestPt(r, st[0], st[1], 0);
+      s.b = nearestPt(r, en[0], en[1], s.a);
+    }
+    res.push_back(s);
+  }
+  // closest to the KOM first (a KOM counts as zero); unknown KOM times last
+  auto gap = [](const SegResult& s) -> int32_t {
+    if (s.komRank == 1) return 0;
+    if (!s.komTime) return INT32_MAX - 100 + (s.prRank ? s.prRank : 50);
+    return max<int32_t>(1, s.time - s.komTime);
+  };
+  std::stable_sort(res.begin(), res.end(), [&](const SegResult& x, const SegResult& y) { return gap(x) < gap(y); });
+  for (size_t i = 0; i < res.size() && i < 3; i++) r.segs[r.nSegs++] = res[i];
+  r.detailed = true;
+  return 200;
+}
+
+static int fetchLifetime(Lifetime& l, String& err) {
+  WiFiClientSecure client;
+  HTTPClient http;
+  int code = apiGet(http, client, "/athletes/" + String((unsigned long long)athleteId) + "/stats");
+  if (code == 200) {
+    JsonDocument doc;
+    if (!deserializeJson(doc, http.getStream())) {
+      auto tot = [&](const char* k) {
+        JsonObject o = doc[k];
+        return Totals3{o["count"] | 0u, o["distance"] | 0.0f, o["elevation_gain"] | 0.0f, o["moving_time"] | 0};
+      };
+      l.ride = tot("all_ride_totals");
+      l.run = tot("all_run_totals");
+      l.swim = tot("all_swim_totals");
+      l.longest = doc["biggest_ride_distance"] | 0.0f;
+      l.biggestClimb = doc["biggest_climb_elevation_gain"] | 0.0f;
+      l.at = time(nullptr);
+      l.valid = true;
+    } else {
+      err = "stats json";
+      code = -200;
+    }
+  } else err = "stats: HTTP " + String(code);
+  http.end();
+  return code;
+}
+
+static bool hasPage(uint8_t type, uint8_t* sport = nullptr) {
+  for (auto& p : cfg.pages)
+    if (p.type == type) {
+      if (sport) *sport = p.sport;
+      return true;
+    }
+  return false;
+}
+
+// Last ride and lifetime, only when those pages are shown. Called with netMutex held.
+// Returns 429 when Strava's rate limit was hit.
+static int syncExtras(const std::vector<Act>& acts) {
+  String err;
+  bool changed = false;
+  int rc = 200;
+  uint8_t sport = SP_ALL;
+  if (hasPage(PG_LAST, &sport)) {
+    const Act* newest = nullptr;
+    for (auto& a : acts)
+      if ((sport == SP_ALL || a.sport == sport) && (!newest || a.localTs > newest->localTs)) newest = &a;
+    xSemaphoreTake(dataMutex, portMAX_DELAY);
+    bool need = newest && (!lastRide.valid || lastRide.act.id != newest->id || !lastRide.detailed);
+    bool gone = !newest && lastRide.valid;
+    if (gone) lastRide.valid = false, changed = true;
+    xSemaphoreGive(dataMutex);
+    if (need) {
+      LastRide* r = (LastRide*)ps_malloc(sizeof(LastRide));
+      if (r) {
+        new (r) LastRide();
+        fetchAthlete(err);
+        rc = fetchLastRide(*newest, *r, err);
+        Serial.printf("[sync] last ride %s: %u route points, %u segments, %u kept (%d)\n", r->act.name, r->nPts,
+                      r->segCount, r->nSegs, rc);
+        if (rc != 200) r->nSegs = 0;  // keep the summary, retry the details next sync
+        xSemaphoreTake(dataMutex, portMAX_DELAY);
+        if (rc == 200 || lastRide.act.id != newest->id) lastRide = *r;
+        else lastRide.act = *newest;  // same ride, details failed: refresh the numbers only
+        xSemaphoreGive(dataMutex);
+        free(r);
+        changed = true;
+      }
+    } else if (newest) {  // keep the numbers current (edited title, recalculated distance)
+      xSemaphoreTake(dataMutex, portMAX_DELAY);
+      if (memcmp(&lastRide.act, newest, sizeof(Act))) lastRide.act = *newest, changed = true;
+      xSemaphoreGive(dataMutex);
+    }
+  }
+  if (rc != 429 && hasPage(PG_LIFE) && (!lifetime.valid || time(nullptr) - lifetime.at > 20 * 3600)) {
+    Lifetime l;
+    if (fetchAthlete(err) == 200 && (rc = fetchLifetime(l, err)) == 200) {
+      xSemaphoreTake(dataMutex, portMAX_DELAY);
+      lifetime = l;
+      xSemaphoreGive(dataMutex);
+      changed = true;
+      Serial.printf("[sync] lifetime: %u rides, %.0f km\n", l.ride.count, l.ride.dist / 1000);
+    }
+  }
+  if (changed && !demoMode) extraSave();
+  if (err.length()) Serial.printf("[sync] extras: %s\n", err.c_str());
+  return rc == 429 ? 429 : 200;
+}
+
 // ---------- sync ----------
 static TaskHandle_t syncTask = nullptr;
 
@@ -526,6 +871,7 @@ static void doSync() {
     rides++;
     for (int k = 0; k < N_POWER; k++) month[k] = max(month[k], r->best[k]);
   }
+  if (!demoMode && syncExtras(acts) == 429) partial = true;
   xSemaphoreGive(netMutex);
 
   if (keep.size() != pcache.size() || fetched) {

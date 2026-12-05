@@ -223,7 +223,50 @@ static void loadDemo() {
   w.hourly = true;
   w.at = time(nullptr);
 
+
+  // last ride: a made-up loop with three segments; lifetime totals
+  LastRide* lr = (LastRide*)ps_malloc(sizeof(LastRide));
+  if (lr) {
+    new (lr) LastRide();
+    lr->valid = lr->detailed = true;
+    lr->act = t;
+    lr->act.moving = 6060;
+    lr->kudos = 14;
+    static const float wp[][2] = {{0, 0},     {.3f, -.05f}, {.55f, -.3f}, {.6f, -.62f}, {.82f, -.8f}, {1.1f, -.78f},
+                                  {1.25f, -.55f}, {1.5f, -.5f}, {1.62f, -.2f}, {1.45f, .05f}, {1.5f, .35f}, {1.25f, .55f},
+                                  {.95f, .5f}, {.78f, .7f},  {.45f, .66f}, {.3f, .4f},  {.08f, .3f},  {0, 0}};
+    const int nw = sizeof(wp) / sizeof(wp[0]);
+    for (int i = 0; i + 1 < nw; i++)
+      for (int j = 0; j < 10 && lr->nPts < ROUTE_MAX; j++) {
+        float f = j / 10.0f, wob = sinf(f * (float)M_PI) * 0.025f;
+        lr->pts[lr->nPts][0] = wp[i][0] + (wp[i + 1][0] - wp[i][0]) * f + (rnd(0, 100) / 100.0f - .5f) * wob;
+        lr->pts[lr->nPts][1] = wp[i][1] + (wp[i + 1][1] - wp[i][1]) * f + (rnd(0, 100) / 100.0f - .5f) * wob;
+        lr->nPts++;
+      }
+    lr->pts[lr->nPts][0] = 0, lr->pts[lr->nPts][1] = 0, lr->nPts++;
+    lr->segCount = 18;
+    lr->koms = 1;
+    lr->nSegs = 3;
+    auto seg = [](SegResult& g, const char* n, int32_t t, int32_t kom, uint8_t kr, uint8_t pr, uint16_t a, uint16_t b) {
+      strlcpy(g.name, n, sizeof(g.name));
+      g.time = t, g.komTime = kom, g.komRank = kr, g.prRank = pr, g.a = a, g.b = b;
+    };
+    seg(lr->segs[0], "Rue du Moulin", 108, 108, 1, 1, 22, 40);
+    seg(lr->segs[1], "C\xC3\xB4te de la Butte", 270, 264, 2, 1, 74, 88);
+    seg(lr->segs[2], "Bois sprint", 52, 41, 0, 1, 126, 138);
+  }
+  Lifetime life;
+  life.valid = true;
+  life.ride = {2318, 48213000.0f, 512400.0f, 2041 * 3600};
+  life.run = {214, 1830000.0f, 21000.0f, 170 * 3600};
+  life.swim = {12, 18000.0f, 0, 6 * 3600};
+  life.longest = 214000;
+  life.biggestClimb = 3120;
+  life.at = time(nullptr);
+
   xSemaphoreTake(dataMutex, portMAX_DELAY);
+  if (lr) lastRide = *lr;
+  lifetime = life;
   data.acts.swap(acts);
   memcpy(data.power, pw, sizeof(pw));
   data.powerRides = 9;
@@ -231,6 +274,7 @@ static void loadDemo() {
   weather = w;
   newAct = t;
   xSemaphoreGive(dataMutex);
+  free(lr);
   cfg.athlete = "Alex";  // in RAM only
   syncState = SYNC_IDLE;
   dataVersion++;

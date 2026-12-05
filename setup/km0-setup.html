@@ -285,7 +285,7 @@ footer{color:var(--dim);font-size:13px;font-weight:500;padding:16px 8px 0}
 
   <section id="s-pages">
     <h2><span class="n">04</span>Pages</h2>
-    <p class="lead">The carousel, in order. Each page can count one sport or all of them.</p>
+    <p class="lead">The carousel, in order. Each page can count one sport or all of them. <b>Last ride</b> shows your newest activity's route and its best segment results, with how far you were from the KOM. <b>Lifetime</b> shows Strava's all-time totals, which only count activities visible to Everyone.</p>
     <div class="pages" id="pages"></div>
     <div class="row" style="margin-bottom:24px"><button class="small quiet" id="btn-add">+ Add page</button></div>
     <div class="field"><span class="label">Power durations (up to 6)</span><div class="chips" id="chips"></div></div>
@@ -353,7 +353,7 @@ const RX  = "5d0a0002-7a3e-4c1b-9f6e-2b8c4d1e0a01";
 const TX  = "5d0a0003-7a3e-4c1b-9f6e-2b8c4d1e0a01";
 const REDIRECT = "http://localhost/exchange_token";
 const POWER = ["5s","15s","30s","1m","2m","5m","10m","20m","30m","60m"];
-const PAGE_TYPES = {today:"Today", week:"This week", month:"This month", year:"This year", power:"Best power", weather:"Weather", arcade:"Arcade rider"};
+const PAGE_TYPES = {today:"Today", last:"Last ride", week:"This week", month:"This month", year:"This year", lifetime:"Lifetime", power:"Best power", weather:"Weather", arcade:"Arcade rider"};
 const NO_SPORT = {power:"ride", weather:"all"};
 const SPORTS = {all:"All sports", ride:"Cycling", run:"Running", swim:"Swimming", walk:"Walk & hike"};
 
@@ -365,7 +365,7 @@ const store = {
 
 // ---------- state ----------
 const state = {
-  pages: [{type:"today",sport:"all"},{type:"week",sport:"all"},{type:"month",sport:"all"},{type:"year",sport:"all"},{type:"power",sport:"ride"},{type:"weather",sport:"all"},{type:"arcade",sport:"all"}],
+  pages: [{type:"today",sport:"all"},{type:"last",sport:"ride"},{type:"week",sport:"all"},{type:"month",sport:"all"},{type:"year",sport:"all"},{type:"lifetime",sport:"ride"},{type:"power",sport:"ride"},{type:"weather",sport:"all"},{type:"arcade",sport:"all"}],
   loc: null,
   power: ["5s","1m","5m","20m","60m"],
   units: "km", theme: "dark", night: "red", pwin: "30", board: "amoled", tz: null
@@ -560,9 +560,9 @@ function renderPages(){
     const d = document.createElement("div"); d.className = "page";
     d.innerHTML = `<span class="i">${String(i+1).padStart(2,"0")}</span>
       <select data-k="type">${opt(PAGE_TYPES, p.type)}</select>
-      <select data-k="sport"${p.type in NO_SPORT?" disabled":""}>${p.type in NO_SPORT ? (p.type==="power" ? opt({ride:"Power meter"}, "ride") : opt({all:"—"}, "all")) : opt(SPORTS, p.sport)}</select>
+      <select data-k="sport"${p.type in NO_SPORT?" disabled":""}>${p.type in NO_SPORT ? (p.type==="power" ? opt({ride:"Power meter"}, "ride") : opt({all:"—"}, "all")) : opt(p.type === "lifetime" ? {all:SPORTS.all, ride:SPORTS.ride, run:SPORTS.run, swim:SPORTS.swim} : SPORTS, p.sport)}</select>
       <span class="ctl"><button class="icon" data-a="up" title="Move up">↑</button><button class="icon" data-a="down" title="Move down">↓</button><button class="icon" data-a="del" title="Remove">×</button></span>`;
-    d.querySelectorAll("select").forEach(s => s.addEventListener("change", () => { p[s.dataset.k] = s.value; if (p.type in NO_SPORT) p.sport = NO_SPORT[p.type]; renderPages(); }));
+    d.querySelectorAll("select").forEach(s => s.addEventListener("change", () => { p[s.dataset.k] = s.value; if (p.type in NO_SPORT) p.sport = NO_SPORT[p.type]; if (p.type === "lifetime" && p.sport === "walk") p.sport = "all"; renderPages(); }));
     d.querySelectorAll("button").forEach(b => b.addEventListener("click", () => {
       const a = b.dataset.a;
       if (a === "del" && state.pages.length > 1) state.pages.splice(i,1);
@@ -669,6 +669,25 @@ const MON = ["JAN","FEB","MAR","APR","MAY","JUN","JUL","AUG","SEP","OCT","NOV","
 const MONF = ["JANUARY","FEBRUARY","MARCH","APRIL","MAY","JUNE","JULY","AUGUST","SEPTEMBER","OCTOBER","NOVEMBER","DECEMBER"];
 const fmt = n => n >= 100 ? Math.round(n).toLocaleString("en").replace(/,/g," ") : n.toFixed(1);
 function esc(s){ return String(s).replace(/[&<>]/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+// sample route and results for the Last ride / Lifetime previews (same as the firmware's demo)
+const ROUTE = (() => { const wp = [[0,0],[.3,-.05],[.55,-.3],[.6,-.62],[.82,-.8],[1.1,-.78],[1.25,-.55],[1.5,-.5],[1.62,-.2],[1.45,.05],[1.5,.35],[1.25,.55],[.95,.5],[.78,.7],[.45,.66],[.3,.4],[.08,.3],[0,0]];
+  let sd = 11; const rnd = () => ((sd = sd * 16807 % 2147483647) / 2147483647 - .5), pts = [];
+  for (let i = 0; i < wp.length - 1; i++) for (let j = 0; j < 10; j++){ const f = j / 10, w = Math.sin(f * Math.PI) * .025;
+    pts.push([wp[i][0] + (wp[i+1][0] - wp[i][0]) * f + rnd() * w, wp[i][1] + (wp[i+1][1] - wp[i][1]) * f + rnd() * w]); }
+  pts.push([0, 0]); return pts; })();
+const SEGS = [["KOM","Rue du Moulin","1:48","NEW KOM",true,[22,40]],["2ND","Côte de la Butte","4:30","+0:06 TO KOM",true,[74,88]],["PR","Bois sprint","0:52","+0:11 TO KOM",false,[126,138]]];
+function routeSvg(x, y, w, h, lw, sw, dr){
+  const xs = ROUTE.map(p => p[0]), ys = ROUTE.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys);
+  const k = Math.min(w / (Math.max(...xs) - x0), h / (Math.max(...ys) - y0));
+  const ox = x + (w - (Math.max(...xs) - x0) * k) / 2, oy = y + (h - (Math.max(...ys) - y0) * k) / 2;
+  const pt = p => (ox + (p[0] - x0) * k).toFixed(1) + "," + (oy + (p[1] - y0) * k).toFixed(1);
+  const line = (pts, c, sw) => `<polyline fill="none" stroke="${c}" stroke-width="${sw}" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(pt).join(" ")}"/>`;
+  const [sx, sy] = pt(ROUTE[0]).split(",");
+  return `<svg style="position:absolute;left:0;top:0" width="100%" height="100%">${line(ROUTE, "var(--sacc)", lw)}${SEGS.map(g => line(ROUTE.slice(g[5][0], g[5][1] + 1), "var(--sfg)", sw)).join("")}<circle cx="${sx}" cy="${sy}" r="${dr}" fill="var(--sfg)"/></svg>`;
+}
+const LIFE = {ride:[2318, 48213, 512, 2041], run:[214, 1830, 21, 170], swim:[12, 18, 0, 6]};
+function lifeOf(sport){ if (LIFE[sport]) return LIFE[sport]; const t = [0,0,0,0]; Object.values(LIFE).forEach(v => v.forEach((x, i) => t[i] += x)); return t; }
+
 function screenHtml(p){
   const now = new Date(), Y = now.getFullYear();
   const tag = p.type === "power" ? "" : ({all:"",ride:"RIDE",run:"RUN",swim:"SWIM",walk:"WALK"}[p.sport]);
@@ -700,6 +719,33 @@ function screenHtml(p){
     return `<div class="arcade"><div class="road"></div>
       <svg class="rider" width="44" height="88" viewBox="0 0 11 22" shape-rendering="crispEdges">${svg}</svg>
       <div class="hud" style="left:14px">YEAR<b>${state.units==="mi"?"4 875":"12 661"}</b></div><div class="hud" style="right:14px;text-align:right">TODAY<b>42.3</b></div></div>`;
+  }
+  if (p.type === "last"){
+    const d = mi ? 26.3 : 42.3;
+    return `<div class="a lab" style="top:13px">LAST RIDE</div><div class="a sub" style="top:31px">TODAY 08:15</div>
+      <div class="a sub" style="top:45px;letter-spacing:0">Coffee loop</div>${routeSvg(18, 64, 134, 74, 1.4, 2.2, 2.5)}
+      <div class="a hero" style="top:${192 - 48*0.75}px;font-size:48px">${d}<small style="font-size:16px;color:var(--sdim);font-weight:400"> ${mi?"mi":"km"}</small></div>
+      <div class="a m" style="top:204px">1<small style="font-size:11px;color:var(--sdim)">h</small> 41<small style="font-size:11px;color:var(--sdim)">m</small></div>
+      <div class="a m" style="top:204px;text-align:right">${mi?"1 352":"412"}<small style="font-size:11px;color:var(--sdim)"> ${mi?"ft":"m"}</small></div>
+      <div class="rule" style="top:236px"></div>
+      ${SEGS.slice(0, 2).map((g, i) => `<div class="a" style="top:${242 + i*34}px;font-size:13px;display:flex;justify-content:space-between"><span>${esc(g[1])}</span><span>${g[2]}</span></div>
+        <div class="a sub" style="top:${258 + i*34}px;color:${g[4] ? "var(--sacc)" : "var(--sdim)"}">${g[0] !== "PR" && !g[3].includes(g[0]) ? g[0] + " - " : ""}${g[3]}</div>`).join("")}`;
+  }
+  if (p.type === "lifetime"){
+    const L = lifeOf(p.sport), d = Math.round(L[1] / (mi ? 1.609 : 1)), around = mi ? 24901 : 40075, laps = d / around;
+    const word = ({all:"ACTIVITIES",ride:"RIDES",run:"RUNS",swim:"SWIMS"})[p.sport] || "ACTIVITIES", rides = p.sport === "ride" || p.sport === "all";
+    const hero = fmt(d), size = hero.length <= 5 ? 48 : 40;
+    return `<div class="a lab" style="top:13px">LIFETIME</div><div class="tag" style="top:13px">${tag}</div><div class="a sub" style="top:31px">${fmt(L[0])} ${word}</div>
+      <div class="a hero" style="top:${124 - size*0.75}px;font-size:${size}px">${hero}</div>
+      <div class="a u" style="top:136px">${mi ? "MILES" : "KILOMETRES"}</div>
+      <div style="position:absolute;left:14px;right:14px;top:158px;height:3px;background:var(--sfaint)"><i style="display:block;height:3px;width:${(laps % 1)*100}%;background:var(--sacc)"></i></div>
+      <div class="a sub" style="top:170px;color:var(--sacc)">${laps.toFixed(2)}x</div><div class="a sub" style="top:170px;text-align:right">AROUND THE EARTH</div>
+      <div class="rule" style="top:192px"></div>
+      <div class="a u" style="top:204px">MOVING TIME</div><div class="a v" style="top:220px">${fmt(L[3])}<small>h</small></div>
+      <div class="rule" style="top:262px"></div>
+      <div class="a sub" style="top:273px">${rides ? "LONGEST" : "CLIMB"}</div>${rides ? `<div class="a sub" style="top:273px;text-align:right">CLIMB</div>` : ""}
+      <div class="a m" style="top:286px">${rides ? (mi ? "133" : "214") + '<small style="font-size:12px;color:var(--sdim)"> ' + (mi ? "mi" : "km") + "</small>" : L[2] + " km"}</div>
+      ${rides ? `<div class="a m" style="top:286px;text-align:right">${mi ? "1 681 080" : L[2] + " km"}</div>` : ""}`;
   }
   if (p.type === "power"){
     h += `<div class="a sub" style="top:31px">${state.pwin === "0" ? MONF[now.getMonth()] : state.pwin + " DAYS"} · 9 RIDES</div>`;
@@ -809,6 +855,35 @@ function amHtml(p){
       + ae("rule", "top:418px") + ae("tiny", `left:20px;top:${amT(448,15)}px`, "SUNRISE") + ae("tiny", `right:20px;top:${amT(448,15)}px;text-align:right`, "SUNSET")
       + ae("m", `left:20px;top:${amT(484,30)}px`, "07:58") + ae("m", `right:20px;top:${amT(484,30)}px;text-align:right`, "16:59")
       + ae("", "left:20px;top:504px;width:200px;height:2px;background:var(--sfaint)") + ae("", "left:20px;top:503px;width:124px;height:4px;background:var(--sacc)");
+  }
+  if (p.type === "last"){
+    const d = mi ? "26.3" : "42.3", U = mi ? " mi" : " km";
+    const size = amWidth(d, 68) + amWidth(U, 18) <= AIW ? 68 : 56;
+    return amHeader("LAST RIDE", "TODAY 08:15 · COFFEE LOOP", "", null) + routeSvg(24, 96, 192, 122, 2.4, 4, 4)
+      + ae("hero", `left:${AMM - 3}px;top:${amHT(296, size)}px;font-size:${size}px`, `${d}<small style="font-size:18px;color:var(--sdim);font-weight:400;letter-spacing:0">${U}</small>`)
+      + ae("rule", "top:314px")
+      + ae("tiny", `left:20px;top:${amT(340,15)}px`, "TIME") + ae("tiny", `left:20px;right:20px;top:${amT(340,15)}px;text-align:center`, "CLIMB") + ae("tiny", `right:20px;top:${amT(340,15)}px;text-align:right`, "POWER")
+      + ae("m", `left:20px;top:${amT(370,23)}px;font-size:23px`, "1:41")
+      + ae("m", `left:20px;right:20px;top:${amT(370,23)}px;font-size:23px;text-align:center`, `${mi ? "1 352" : "412"}<small style="font-size:15px"> ${mi ? "ft" : "m"}</small>`)
+      + ae("m", `right:20px;top:${amT(370,23)}px;font-size:23px;text-align:right`, `231<small style="font-size:15px"> W</small>`)
+      + ae("rule", "top:386px") + ae("tiny", `left:20px;top:${amT(408,15)}px`, "SEGMENTS") + ae("tiny", `right:20px;top:${amT(408,15)}px;text-align:right`, "18 · 1 KOM")
+      + SEGS.map((g, i) => { const y = 418 + i * 38, kom = g[0] === "KOM", top = g[0] !== "PR" && !kom;
+          const badge = `left:20px;top:${y + 3}px;width:42px;height:20px;box-sizing:border-box;border-radius:3px;font-size:13px;line-height:${kom ? 20 : 17}px;text-align:center;letter-spacing:0;`
+            + (kom ? "background:var(--sacc);color:var(--sbg)" : `border:1.5px solid ${top ? "var(--sacc)" : "var(--sdim)"};color:${top ? "var(--sacc)" : "var(--sfg)"}`);
+          return ae("", badge, g[0]) + ae("", `left:70px;top:${amT(y + 18,18)}px;font-size:18px;color:var(--sfg)`, esc(g[1]))
+            + ae("tiny", `left:70px;top:${amT(y + 35,15)}px;color:var(--sfg)`, g[2] + `&nbsp;&nbsp;<span style="color:${g[4] ? "var(--sacc)" : "var(--sdim)"}">${g[3]}</span>`); }).join("");
+  }
+  if (p.type === "lifetime"){
+    const L = lifeOf(p.sport), d = Math.round(L[1] / div), around = mi ? 24901 : 40075, laps = d / around, part = laps % 1;
+    const word = ({all:"ACTIVITIES",ride:"RIDES",run:"RUNS",swim:"SWIMS"})[p.sport] || "ACTIVITIES", rides = p.sport === "ride" || p.sport === "all";
+    return amHeader("LIFETIME", `${fmt(L[0])} ${word}`, tag, null) + amHero(fmt(d), 192)
+      + ae("u", `left:20px;top:${amT(236,18)}px`, mi ? "MILES" : "KILOMETRES")
+      + ae("tiny", `left:20px;top:${amT(284,15)}px`, "AROUND THE EARTH")
+      + ae("", "left:20px;top:300px;width:200px;height:2px;background:var(--sfaint)") + ae("", `left:20px;top:299px;width:${Math.max(1, Math.round(200 * part))}px;height:4px;background:var(--sacc)`)
+      + ae("tiny", `left:20px;top:${amT(328,15)}px;color:var(--sacc)`, laps.toFixed(2) + "x")
+      + ae("tiny", `right:20px;top:${amT(328,15)}px;text-align:right`, `${fmt(Math.round(around * (1 - part)))} TO LAP ${Math.floor(laps) + 2}`)
+      + (rides ? amStats(356, "LONGEST", `${mi ? "133" : "214"}<small> ${mi ? "mi" : "km"}</small>`, "TOP CLIMB", `${mi ? "10 236" : "3 120"}<small> ${mi ? "ft" : "m"}</small>`) : "")
+      + amStats(444, "MOVING TIME", `${L[3]}<small>h</small>`, "CLIMB", mi ? `${fmt(Math.round(L[2] * 3281))}<small> ft</small>` : `${L[2]}<small> km</small>`);
   }
   if (p.type === "power"){
     const sel = state.power.slice(0, 6), P = SAMPLE.power, keys = POWER.filter(k => P[k]);

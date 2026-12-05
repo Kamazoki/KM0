@@ -858,6 +858,176 @@ static void drawCard(LGFX_Sprite* s) {
   if (card.prs) tracked(s, F_S11, String(card.prs) + (card.prs == 1 ? " PR" : " PRS"), W - M, y0 + 146, P.accent, 1, 1);
 }
 
+
+// ---------- last ride + lifetime: shared helpers ----------
+static const char* SPORT_ONE[SP_COUNT] = {"ACTIVITY", "RIDE", "RUN", "SWIM", "WALK"};
+static const char* SPORT_MANY[SP_COUNT] = {"ACTIVITIES", "RIDES", "RUNS", "SWIMS", "WALKS"};
+
+// the route, fitted into a box (physical pixels), with the shown segments' stretches on top
+static void drawRoute(LGFX_Sprite* s, int bx, int by, int bw, int bh, float lineW, float segW, float dotR) {
+  const LastRide& r = lastRide;
+  if (r.nPts < 2) return;
+  float x0 = 1e30f, x1 = -1e30f, y0 = 1e30f, y1 = -1e30f;
+  for (int i = 0; i < r.nPts; i++) {
+    x0 = min(x0, r.pts[i][0]), x1 = max(x1, r.pts[i][0]);
+    y0 = min(y0, r.pts[i][1]), y1 = max(y1, r.pts[i][1]);
+  }
+  float k = min(bw / max(x1 - x0, 1e-6f), bh / max(y1 - y0, 1e-6f));
+  float ox = bx + (bw - (x1 - x0) * k) / 2, oy = by + (bh - (y1 - y0) * k) / 2;
+  auto px = [&](int i) { return ox + (r.pts[i][0] - x0) * k; };
+  auto py = [&](int i) { return oy + (r.pts[i][1] - y0) * k; };
+  for (int i = 1; i < r.nPts; i++) s->drawWideLine(px(i - 1), py(i - 1), px(i), py(i), lineW, P.accent);
+  for (int j = 0; j < r.nSegs; j++)
+    for (int i = r.segs[j].a + 1; i <= r.segs[j].b && i < r.nPts; i++)
+      s->drawWideLine(px(i - 1), py(i - 1), px(i), py(i), segW, P.fg);
+  s->fillSmoothCircle(px(0), py(0), dotR, P.fg);
+}
+
+static String clockStr(int32_t secs) {  // 1:48, 1:02:03
+  char b[16];
+  if (secs >= 3600) snprintf(b, sizeof(b), "%d:%02d:%02d", (int)(secs / 3600), (int)(secs / 60 % 60), (int)(secs % 60));
+  else snprintf(b, sizeof(b), "%d:%02d", (int)(secs / 60), (int)(secs % 60));
+  return b;
+}
+static String ordinal(int n) {
+  const char* suf = (n % 100 >= 11 && n % 100 <= 13) ? "TH" : n % 10 == 1 ? "ST" : n % 10 == 2 ? "ND" : n % 10 == 3 ? "RD" : "TH";
+  return String(n) + suf;
+}
+// badge ("KOM", "2ND", "PR" or "") and the line under the segment name, with its colour
+static String segBadge(const SegResult& g) {
+  if (g.komRank == 1) return lastRide.qom ? "QOM" : "KOM";
+  if (g.komRank) return ordinal(g.komRank);
+  if (g.prRank == 1) return "PR";
+  return "";
+}
+static String segNote(const SegResult& g, bool& hot) {
+  const char* xom = lastRide.qom ? "QOM" : "KOM";
+  hot = false;
+  if (g.komRank == 1) return hot = true, String("NEW ") + xom;
+  if (g.komTime > 0) {
+    int32_t gap = max<int32_t>(1, g.time - g.komTime);
+    hot = gap <= max<int32_t>(10, g.komTime / 20);  // within 5% (or 10 s): a KOM in reach
+    return "+" + clockStr(gap) + " TO " + xom;
+  }
+  if (g.komRank) return "TOP 10 OVERALL";
+  if (g.prRank == 1) return "PERSONAL BEST";
+  if (g.prRank) return ordinal(g.prRank) + " BEST TIME";
+  return "";
+}
+// "TODAY 08:15", "YESTERDAY", "SAT 5 DEC"
+static String whenStr(const Act& a) {
+  int64_t d = a.localTs / 86400, today = localNaiveNow() / 86400;
+  int secs = (int)(a.localTs % 86400);
+  char b[24];
+  if (d == today) snprintf(b, sizeof(b), "TODAY %02d:%02d", secs / 3600, (secs / 60) % 60);
+  else if (d == today - 1) snprintf(b, sizeof(b), "YESTERDAY");
+  else {
+    int y;
+    unsigned m, dd;
+    civilFromDays(d, y, m, dd);
+    snprintf(b, sizeof(b), "%s %u %s", DAYS3[(int)((d % 7 + 11) % 7)], dd, MONTHS[m - 1]);
+  }
+  return b;
+}
+static Totals3 lifeTotals(uint8_t sport) {
+  const Lifetime& l = lifetime;
+  if (sport == SP_RIDE) return l.ride;
+  if (sport == SP_RUN) return l.run;
+  if (sport == SP_SWIM) return l.swim;
+  return {l.ride.count + l.run.count + l.swim.count, l.ride.dist + l.run.dist + l.swim.dist,
+          l.ride.elev + l.run.elev + l.swim.elev, l.ride.secs + l.run.secs + l.swim.secs};
+}
+static String noBar(String t) {  // '|' separates subtitle variants
+  t.replace("|", "/");
+  t.toUpperCase();
+  return t;
+}
+
+// LCD versions (logical 170 x 320 grid)
+static void renderLast(LGFX_Sprite* s) {
+  const LastRide& r = lastRide;
+  if (!r.valid) {
+    drawHeader(s, "LAST RIDE", "", "");
+    wrapCentered(s, F_S11, "Your latest ride shows here after the next sync", 160, 14, P.dim);
+    return;
+  }
+  const Act& a = r.act;
+  String when = whenStr(a);
+  drawHeader(s, String("LAST ") + SPORT_ONE[a.sport], when, "");
+  text(s, F_S11, fitText(s, F_S11, a.name, W - 2 * M), M, 41 + 14, P.dim);
+  if (r.nPts >= 2) drawRoute(s, X(M + 4), Y(64), X(W - 2 * M - 8), Y(74), 1.0f, 1.6f, 2.5f);
+  else tracked(s, F_S11, "NO GPS TRACK", W / 2, 104, P.faint, 1, 2);
+
+  String d = fmtDistance(a.dist);
+  int f = textW(s, F_H48, d) + 26 <= W - 2 * M ? F_H48 : F_H40;
+  text(s, f, d, M - 1, 192, P.fg);
+  text(s, F_B16, cfg.miles ? " mi" : " km", M - 1 + textW(s, f, d), 192, P.dim);
+  drawDuration(s, M, 222, a.moving, F_V22, F_S11);
+  float e = cfg.miles ? a.elev * 3.28084f : a.elev;
+  String ev = thousands(lroundf(e)), unit = cfg.miles ? " ft" : " m";
+  int uw = textW(s, F_S11, unit);
+  text(s, F_S11, unit, W - M, 222, P.dim, textdatum_t::baseline_right);
+  text(s, F_V22, ev, W - M - uw, 222, P.fg, textdatum_t::baseline_right);
+
+  gHLine(s, M, 236, W - 2 * M, P.faint);
+  if (!r.nSegs) {
+    String msg = !r.detailed ? "" : r.segCount ? "" : "No segments on this ride";
+    if (r.kudos) msg = String(r.kudos) + (r.kudos == 1 ? " KUDO" : " KUDOS");
+    if (msg.length()) tracked(s, F_S11, msg, M, 258, P.dim, 1);
+    return;
+  }
+  for (int i = 0; i < r.nSegs && i < 2; i++) {
+    const SegResult& g = r.segs[i];
+    int y = 254 + i * 34;
+    String t = clockStr(g.time);
+    int tw = textW(s, F_B16, t);
+    text(s, F_B16, t, W - M, y, P.fg, textdatum_t::baseline_right);
+    text(s, F_B16, fitText(s, F_B16, g.name, W - 2 * M - tw - 8), M, y, P.fg);
+    bool hot;
+    String note = segNote(g, hot), badge = segBadge(g);
+    if (badge.length() && badge != "PR" && note.indexOf(badge) < 0) note = badge + " - " + note;
+    tracked(s, F_S11, note, M, y + 16, hot ? P.accent : P.dim, 1);
+  }
+}
+
+static void renderLife(LGFX_Sprite* s, const PageDef& pg) {
+  const Lifetime& l = lifetime;
+  if (!l.valid) {
+    drawHeader(s, "LIFETIME", "", SPORT_NAMES[pg.sport]);
+    wrapCentered(s, F_S11, "All-time totals show here after the next sync", 160, 14, P.dim);
+    return;
+  }
+  Totals3 t = lifeTotals(pg.sport);
+  drawHeader(s, "LIFETIME", thousands(t.count) + " " + (t.count == 1 ? SPORT_ONE[pg.sport] : SPORT_MANY[pg.sport]),
+             SPORT_NAMES[pg.sport]);
+  float div = cfg.miles ? 1609.344f : 1000.0f, around = cfg.miles ? 24901.0f : 40075.0f;
+  String v = thousands(lroundf(t.dist / div));
+  text(s, heroFont(s, v, W - 2 * M), v, M - 2, 124, P.fg);
+  tracked(s, F_L12, cfg.miles ? "MILES" : "KILOMETRES", M, 146, P.dim, 2);
+  float laps = t.dist / div / around;
+  gRect(s, M, 158, W - 2 * M, 3, P.faint);
+  gRect(s, M, 158, (int)roundf((W - 2 * M) * (laps - floorf(laps))), 3, P.accent);
+  char b[16];
+  snprintf(b, sizeof(b), "%.2fx", laps);
+  tracked(s, F_S11, b, M, 179, P.accent, 1);
+  tracked(s, F_S11, "AROUND THE EARTH", W - M, 179, P.dim, 1, 1);
+
+  gHLine(s, M, 192, W - 2 * M, P.faint);
+  tracked(s, F_L12, "MOVING TIME", M, 214, P.dim, 2);
+  drawDuration(s, M, 246, t.secs);
+  gHLine(s, M, 262, W - 2 * M, P.faint);
+  bool rides = pg.sport == SP_RIDE || pg.sport == SP_ALL;
+  tracked(s, F_S11, rides ? "LONGEST" : "CLIMB", M, 282, P.dim, 1);
+  if (rides) tracked(s, F_S11, "CLIMB", W - M, 282, P.dim, 1, 1);
+  float e = cfg.miles ? t.elev * 3.28084f : t.elev;
+  String ev = e >= 100000 && !cfg.miles ? thousands(lroundf(e / 1000)) + " km" : thousands(lroundf(e)) + (cfg.miles ? " ft" : " m");
+  if (rides) {
+    text(s, F_V22, fmtDistance(l.longest), M, 306, P.fg);
+    text(s, F_V22, ev, W - M, 306, P.fg, textdatum_t::baseline_right);
+  } else
+    text(s, F_V22, ev, M, 306, P.fg);
+}
+
 #ifdef KM0_AMOLED
 // ---------- bespoke AMOLED pages ----------
 // Drawn natively in AMOLED pixels (240 x 536, 20 px margins), following design/amoled-mockups.html.
@@ -1286,6 +1456,147 @@ static void aRenderWeather(LGFX_Sprite* s) {
   if (f > 0) s->fillRect(AM, 503, (int)roundf(AIW * f), 4, P.accent);
 }
 
+
+static void aRenderLast(LGFX_Sprite* s) {
+  const LastRide& r = lastRide;
+  if (!r.valid) {
+    aHeader(s, "LAST RIDE", "", "", -1);
+    ptext(s, F_ABODY, "After the next sync", PW / 2, 220, P.dim, textdatum_t::baseline_center);
+    return;
+  }
+  const Act& a = r.act;
+  String when = whenStr(a), name = noBar(a.name);
+  String head = when + " \xC2\xB7 ";
+  String sub = head + pfit(s, F_ASUB, name, AIW - pW(s, F_ASUB, head) - 4) + " | " + when;
+  aHeader(s, String("LAST ") + SPORT_ONE[a.sport], sub, "", -1);
+
+  // route
+  if (r.nPts >= 2) drawRoute(s, AM + 4, 96, AIW - 8, 122, 1.2f, 2.0f, 4.0f);
+  else ptr(s, F_ATINY, "NO GPS TRACK", PW / 2, 164, P.faint, 1, 2);
+
+  // distance, with kudos and PRs beside it when they fit
+  String d = fmtDistance(a.dist), unit = cfg.miles ? " mi" : " km";
+  int f = F_H40;
+  for (int c : {F_H48, F_H40})
+    if (pW(s, c, d) + pW(s, F_ABODY, unit) <= AIW) { f = c; break; }
+  ptext(s, f, d, AM - 3, 296, P.fg);
+  int dw = pW(s, f, d) + pW(s, F_ABODY, unit);
+  ptext(s, F_ABODY, unit, AM - 3 + pW(s, f, d), 296, P.dim);
+  int room = AIW - dw - 12;
+  if (r.kudos) {
+    String k = String(r.kudos) + (r.kudos == 1 ? " KUDO" : " KUDOS");
+    if (ptrW(s, F_ATINY, k, 1) <= room) ptr(s, F_ATINY, k, PW - AM, 296, P.dim, 1, 1);
+  }
+  if (a.prs) {
+    String p = String(a.prs) + (a.prs == 1 ? " PR" : " PRS");
+    if (ptrW(s, F_ATINY, p, 1) <= room) ptr(s, F_ATINY, p, PW - AM, r.kudos ? 272 : 296, P.accent, 1, 1);
+  }
+
+  // time, climb, power (or speed): three columns
+  // time as h:mm (like a bike computer) so three values fit across
+  char hm[12];
+  snprintf(hm, sizeof(hm), "%d:%02d", (int)(a.moving / 3600), (int)(a.moving / 60 % 60));
+  std::vector<Piece> v[3] = {{{hm, false}}, climbPieces(a.elev), {}};
+  const char* lab[3] = {"TIME", "CLIMB", "POWER"};
+  if (a.avgWatts) v[2] = {{String(a.avgWatts), false}, {" W", true}};
+  else {
+    char sb[12];
+    snprintf(sb, sizeof(sb), "%.1f", a.moving > 0 ? a.dist / a.moving * (cfg.miles ? 2.23694f : 3.6f) : 0.0f);
+    v[2] = {{sb, false}, {cfg.miles ? " mph" : " km/h", true}};
+    lab[2] = "SPEED";
+  }
+  // values at 30 px when the three fit with room between them, else 23 px with smaller units
+  int nf = F_AMID, uf = F_ABODY, w[3], tot = 0;
+  for (int pass = 0; pass < 2; pass++) {
+    tot = 0;
+    for (int i = 0; i < 3; i++) {
+      w[i] = 0;
+      for (auto& p : v[i]) w[i] += pW(s, p.unit ? uf : nf, p.t);
+      tot += w[i];
+    }
+    if (tot + 28 <= AIW) break;
+    nf = F_B16, uf = F_ATINY;
+  }
+  s->drawFastHLine(AM, 314, AIW, P.faint);
+  int gapW = (AIW - tot) / 2, x = AM;
+  for (int i = 0; i < 3; i++) {
+    int lx = i == 0 ? AM : i == 2 ? PW - AM : x + w[i] / 2;
+    ptr(s, F_ATINY, lab[i], lx, 340, P.dim, 1, i == 0 ? 0 : i == 2 ? 1 : 2);
+    pieces(s, v[i], i == 2 ? PW - AM : x, 370, i == 2 ? 1 : 0, nf, uf);
+    x += w[i] + gapW;
+  }
+
+  // segments: the best results, closest to the KOM first
+  s->drawFastHLine(AM, 386, AIW, P.faint);
+  ptr(s, F_ATINY, "SEGMENTS", AM, 408, P.dim, 1);
+  if (r.segCount) {
+    String n = String(r.segCount);
+    if (r.koms) n += String(" \xC2\xB7 ") + String(r.koms) + " " + (r.qom ? "QOM" : "KOM") + (r.koms > 1 ? "S" : "");
+    ptr(s, F_ATINY, n, PW - AM, 408, P.dim, 1, 1);
+  }
+  if (!r.nSegs) {
+    const char* msg = !r.detailed ? "Loading..." : "None on this ride";
+    ptext(s, F_ABODY, msg, AM, 444, P.dim);
+    return;
+  }
+  for (int i = 0; i < r.nSegs; i++) {
+    const SegResult& g = r.segs[i];
+    int y = 418 + i * 38, nx = AM + 50;
+    String b = segBadge(g);
+    if (b.length()) {
+      bool kom = g.komRank == 1, top = g.komRank > 1;
+      uint16_t col = kom || top ? P.accent : P.dim;
+      if (kom) s->fillSmoothRoundRect(AM, y + 3, 42, 20, 3, P.accent);
+      else s->drawRoundRect(AM, y + 3, 42, 20, 3, col), s->drawRoundRect(AM + 1, y + 4, 40, 18, 2, col);
+      ptr(s, F_ATINY, b, AM + 21, y + 18, kom ? P.bg : top ? P.accent : P.fg, 0, 2);
+    } else
+      s->fillSmoothCircle(AM + 21, y + 13, 2, P.faint);
+    // name on its own line; your time, then how far off the KOM, underneath
+    ptext(s, F_ABODY, pfit(s, F_ABODY, g.name, PW - AM - nx), nx, y + 18, P.fg);
+    String t = clockStr(g.time);
+    ptr(s, F_ATINY, t, nx, y + 35, P.fg, 1);
+    bool hot;
+    String note = segNote(g, hot);
+    if (note.length()) ptr(s, F_ATINY, note, nx + ptrW(s, F_ATINY, t, 1) + 10, y + 35, hot ? P.accent : P.dim, 1);
+  }
+}
+
+static void aRenderLife(LGFX_Sprite* s, const PageDef& pg) {
+  const Lifetime& l = lifetime;
+  if (!l.valid) {
+    aHeader(s, "LIFETIME", "", SPORT_NAMES[pg.sport], -1);
+    ptext(s, F_ABODY, "After the next sync", PW / 2, 220, P.dim, textdatum_t::baseline_center);
+    return;
+  }
+  Totals3 t = lifeTotals(pg.sport);
+  String cnt = thousands(t.count) + " " + (t.count == 1 ? SPORT_ONE[pg.sport] : SPORT_MANY[pg.sport]);
+  aHeader(s, "LIFETIME", cnt, SPORT_NAMES[pg.sport], -1);
+
+  float div = cfg.miles ? 1609.344f : 1000.0f, around = cfg.miles ? 24901.0f : 40075.0f;
+  float dist = t.dist / div;
+  String v = thousands(lroundf(dist));
+  ptext(s, pHero(s, v, AIW + 4), v, AM - 4, 192, P.fg);
+  ptr(s, F_ALAB, cfg.miles ? "MILES" : "KILOMETRES", AM, 236, P.dim, 2);
+
+  // around the equator: how many laps, and how far into the current one
+  float laps = dist / around, part = laps - floorf(laps);
+  char b[16];
+  snprintf(b, sizeof(b), "%.2fx", laps);
+  ptr(s, F_ATINY, "AROUND THE EARTH", AM, 284, P.dim, 1);
+  s->fillRect(AM, 300, AIW, 2, P.faint);
+  s->fillRect(AM, 299, max(1, (int)roundf(AIW * part)), 4, P.accent);
+  ptr(s, F_ATINY, b, AM, 328, P.accent, 1);
+  ptr(s, F_ATINY, thousands(lroundf(around * (1 - part))) + " TO LAP " + String((int)laps + 2), PW - AM, 328, P.dim, 1, 1);
+
+  bool rides = pg.sport == SP_RIDE || pg.sport == SP_ALL;
+  if (rides && l.longest > 0)
+    aStats(s, 356, "LONGEST", {{fmtDistance(l.longest), false}, {cfg.miles ? " mi" : " km", true}}, "TOP CLIMB",
+           climbPieces(l.biggestClimb));
+  std::vector<Piece> climb = climbPieces(t.elev);
+  if (!cfg.miles && t.elev >= 100000) climb = {{thousands(lroundf(t.elev / 1000)), false}, {" km", true}};
+  aStats(s, A_STATS_Y, "MOVING TIME", durPieces(t.secs), "CLIMB", climb);
+}
+
 // new activity: takes the whole screen, sliding up from the bottom
 static void aDrawCard(LGFX_Sprite* s) {
   uint32_t t = millis() - cardStart;
@@ -1337,6 +1648,8 @@ static void render(LGFX_Sprite* s, int index) {
   if (pg.type == PG_POWER) aRenderPower(s);
   else if (pg.type == PG_WEATHER) aRenderWeather(s);
   else if (pg.type == PG_ARCADE) renderArcade(s, pg);
+  else if (pg.type == PG_LAST) aRenderLast(s);
+  else if (pg.type == PG_LIFE) aRenderLife(s, pg);
   else aRenderDistance(s, pg);
   xSemaphoreGive(dataMutex);
   if (displayCardActive()) aDrawCard(s);
@@ -1344,6 +1657,8 @@ static void render(LGFX_Sprite* s, int index) {
   if (pg.type == PG_POWER) renderPower(s);
   else if (pg.type == PG_WEATHER) renderWeather(s);
   else if (pg.type == PG_ARCADE) renderArcade(s, pg);
+  else if (pg.type == PG_LAST) renderLast(s);
+  else if (pg.type == PG_LIFE) renderLife(s, pg);
   else renderDistance(s, pg);
   xSemaphoreGive(dataMutex);
   if (pg.type != PG_ARCADE) drawDots(s, index);

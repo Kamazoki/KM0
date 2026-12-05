@@ -5,9 +5,9 @@ A small, quiet desk display for your Strava numbers, built on a LilyGO T-Display
 
 ![KM0 pages on the AMOLED](guide/img/amoled/gallery.png)
 
-<sub>On the AMOLED, each page carries one more layer: today's activities, a bar per day of the week, a calendar of the month, monthly bars for the year, your power curve and the day's weather by the hour. The LCD shows the same pages in a compact form: <a href="guide/img/gallery.png">see the LCD pages</a>.</sub>
+<sub>On the AMOLED, each page carries one more layer: today's activities, your last ride's route and segments, a bar per day of the week, a calendar of the month, monthly bars for the year, your all-time totals, your power curve and the day's weather by the hour. The LCD shows the same pages in a compact form: <a href="guide/img/gallery.png">see the LCD pages</a>.</sub>
 
-Today, this week, this month and this year (distance, moving time, sessions, climb, plus an optional yearly goal with a pace bar), best power over the last 30 days (or 90, or the calendar month), today's weather with sunrise and sunset, and a little arcade rider. New activities slide up as a card, and from sunset to sunrise the screen turns red and dims.
+Today, this week, this month and this year (distance, moving time, sessions, climb, plus an optional yearly goal with a pace bar), your **last ride** (its route, and its best segment results with how far you were from the KOM), your **lifetime** totals (with laps around the Earth), best power over the last 30 days (or 90, or the calendar month), today's weather with sunrise and sunset, and a little arcade rider. New activities slide up as a card, and from sunset to sunrise the screen turns red and dims.
 
 ## Get started
 
