@@ -449,7 +449,9 @@ static void doSync() {
   int64_t weekStart = today - (int64_t)((lt.tm_wday + 6) % 7) * 86400;
   int64_t monthStart = daysFromCivil(lt.tm_year + 1900, lt.tm_mon + 1, 1) * 86400;
   int64_t yearStart = daysFromCivil(lt.tm_year + 1900, 1, 1) * 86400;
-  int64_t earliest = min(weekStart, yearStart);
+  // best power covers the last N days, or the calendar month when powerDays is 0
+  int64_t powerStart = cfg.powerDays ? today - (int64_t)(cfg.powerDays - 1) * 86400 : monthStart;
+  int64_t earliest = min(min(weekStart, yearStart), powerStart);
   (void)now;
   // naive local -> UTC epoch is off by the UTC offset; 2 days of margin covers any zone
   time_t afterFull = (time_t)(earliest - 2 * 86400);
@@ -493,14 +495,14 @@ static void doSync() {
     return setState(SYNC_ERROR, err);
   }
 
-  // power: best efforts this month from rides with a power meter
+  // power: best efforts in the window, from rides with a power meter
   uint16_t month[N_POWER] = {0};
   uint8_t rides = 0;
   int fetched = 0;
   std::vector<PowerRec> keep;
   bool partial = false;
   for (auto& a : acts) {
-    if (!a.watts || a.localTs < monthStart) continue;
+    if (!a.watts || a.localTs < powerStart) continue;
     PowerRec* r = cacheFind(a.id);
     PowerRec rec;
     if (!r) {
@@ -526,7 +528,7 @@ static void doSync() {
   xSemaphoreGive(netMutex);
 
   if (keep.size() != pcache.size() || fetched) {
-    pcache = keep;  // prune everything not in the current month
+    pcache = keep;  // prune everything outside the window
     powerCacheSave();
   }
 
@@ -564,8 +566,8 @@ static void doSync() {
   setState(SYNC_IDLE, partial ? "partial power data" : "");
   Serial.printf("[sync] %s: %u activities, %u power rides, heap %u, psram %u\n", full ? "full" : "quick", (unsigned)data.acts.size(), rides,
                 ESP.getFreeHeap(), ESP.getFreePsram());
-  if (partial) {
-    vTaskDelay(pdMS_TO_TICKS(60000));
+  if (partial) {  // more rides to fetch: pace it at ~20 streams per 4 min (Strava allows 100 per 15 min)
+    vTaskDelay(pdMS_TO_TICKS(240000));
     syncNow();
   }
 }

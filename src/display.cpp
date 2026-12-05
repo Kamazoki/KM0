@@ -478,7 +478,8 @@ static void renderDistance(LGFX_Sprite* s, const PageDef& pg) {
 static void renderPower(LGFX_Sprite* s) {
   struct tm lt;
   localNaiveNow(&lt);
-  String sub = String(MONTHS_FULL[lt.tm_mon]);
+  // "30 DAYS - 12 RIDES" for a rolling window, "DECEMBER - 4 RIDES" for the calendar month
+  String sub = cfg.powerDays ? String(cfg.powerDays) + " DAYS" : String(MONTHS_FULL[lt.tm_mon]);
   if (data.powerRides) sub += " - " + String(data.powerRides) + (data.powerRides == 1 ? " RIDE" : " RIDES");
   drawHeader(s, "BEST POWER", sub, "");
 
@@ -509,7 +510,9 @@ static void renderPower(LGFX_Sprite* s) {
     text(s, F_B16, " W", W - M, base, P.dim, textdatum_t::baseline_right);
     text(s, F_V28, w ? thousands(w) : String("\xE2\x80\x94"), W - M - uw, base, P.fg, textdatum_t::baseline_right);
   }
-  if (!any) wrapCentered(s, F_S11, "No power data yet this month", 180, 14, P.dim);
+  if (!any)
+    wrapCentered(s, F_S11, cfg.powerDays ? "No power-meter rides in the last " + String(cfg.powerDays) + " days"
+                                         : String("No power data yet this month"), 180, 14, P.dim);
 }
 
 

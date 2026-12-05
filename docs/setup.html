@@ -263,6 +263,8 @@ footer{color:var(--dim);font-size:13px;font-weight:500;padding:16px 8px 0}
     <div class="pages" id="pages"></div>
     <div class="row" style="margin-bottom:24px"><button class="small quiet" id="btn-add">+ Add page</button></div>
     <div class="field"><span class="label">Power durations (up to 6)</span><div class="chips" id="chips"></div></div>
+    <div class="field"><span class="label">Best power over</span>
+      <div><div class="seg" id="pwin"><button data-v="30" class="on">Last 30 days</button><button data-v="90">Last 90 days</button><button data-v="0">This month</button></div></div></div>
     <div class="field" style="margin-top:10px"><span class="label">Yearly goal (optional)</span>
       <div class="row"><input type="number" id="goal" min="0" step="100" placeholder="No goal" style="width:160px"><span class="status" id="goal-unit">km</span></div>
       <span class="status">Adds a pace bar to the year page. Leave empty for none.</span></div>
@@ -323,7 +325,7 @@ const RX  = "5d0a0002-7a3e-4c1b-9f6e-2b8c4d1e0a01";
 const TX  = "5d0a0003-7a3e-4c1b-9f6e-2b8c4d1e0a01";
 const REDIRECT = "http://localhost/exchange_token";
 const POWER = ["5s","15s","30s","1m","2m","5m","10m","20m","30m","60m"];
-const PAGE_TYPES = {today:"Today", week:"This week", month:"This month", year:"This year", power:"Best power (month)", weather:"Weather", arcade:"Arcade rider"};
+const PAGE_TYPES = {today:"Today", week:"This week", month:"This month", year:"This year", power:"Best power", weather:"Weather", arcade:"Arcade rider"};
 const NO_SPORT = {power:"ride", weather:"all"};
 const SPORTS = {all:"All sports", ride:"Cycling", run:"Running", swim:"Swimming", walk:"Walk & hike"};
 
@@ -338,7 +340,7 @@ const state = {
   pages: [{type:"today",sport:"all"},{type:"week",sport:"all"},{type:"month",sport:"all"},{type:"year",sport:"all"},{type:"power",sport:"ride"},{type:"weather",sport:"all"},{type:"arcade",sport:"all"}],
   loc: null,
   power: ["5s","1m","5m","20m","60m"],
-  units: "km", theme: "dark", night: "red", tz: null
+  units: "km", theme: "dark", night: "red", pwin: "30", tz: null
 };
 
 // ---------- time zones (IANA -> POSIX) ----------
@@ -564,6 +566,7 @@ function syncSeg(id, key){ $(id).querySelectorAll("button").forEach(b => b.class
 function loadSettings(s){
   if (Array.isArray(s.pages) && s.pages.length) state.pages = s.pages.map(p => ({type:p.type, sport:p.sport||"all"}));
   if (Array.isArray(s.power) && s.power.length) state.power = s.power;
+  if (typeof s.power_window === "number") state.pwin = String(s.power_window);
   if (s.units) state.units = s.units;
   if (s.theme) state.theme = s.theme;
   if (s.dwell) $("dwell").value = s.dwell;
@@ -577,11 +580,11 @@ function loadSettings(s){
   showLoc();
   // time zone: always follow this computer's zone (the person setting it up is next to the display)
   $("goal-unit").textContent = s.units || state.units;
-  syncSeg("units","units"); syncSeg("theme","theme"); syncSeg("night","night"); syncNightRow(); renderChips(); renderPages();
+  syncSeg("units","units"); syncSeg("theme","theme"); syncSeg("night","night"); syncSeg("pwin","pwin"); syncNightRow(); renderChips(); renderPages();
 }
 function collectSettings(){
   return {
-    pages: state.pages, power: state.power, units: state.units, theme: state.theme,
+    pages: state.pages, power: state.power, power_window: +state.pwin, units: state.units, theme: state.theme,
     dwell: +$("dwell").value || 8, refresh: +$("refresh").value || 15, brightness: +$("bri").value, night_brightness: +$("nbri").value, year_goal: Math.max(0, Math.round(+$("goal").value || 0)),
     night: state.night, flip: $("flip").checked, tz: $("tz").value,
     ...(state.loc ? {lat: state.loc.lat, lon: state.loc.lon, place: state.loc.place} : {location: "auto"})
@@ -669,7 +672,7 @@ function screenHtml(p){
       <div class="hud" style="left:14px">YEAR<b>${state.units==="mi"?"4 875":"12 661"}</b></div><div class="hud" style="right:14px;text-align:right">TODAY<b>42.3</b></div></div>`;
   }
   if (p.type === "power"){
-    h += `<div class="a sub" style="top:31px">${MONF[now.getMonth()]} · 9 RIDES</div>`;
+    h += `<div class="a sub" style="top:31px">${state.pwin === "0" ? MONF[now.getMonth()] : state.pwin + " DAYS"} · 9 RIDES</div>`;
     const rows = state.power.slice(0,6), top = 58, rowH = Math.min(50, Math.floor(248 / rows.length));
     rows.forEach((k, i) => {
       const y0 = top + i*rowH, num = k.slice(0,-1), unit = k.endsWith("s") ? "SEC" : "MIN";
@@ -747,7 +750,7 @@ $("btn-loc-find").onclick = findLoc;
 $("btn-loc-me").onclick = myLoc;
 $("btn-loc-auto").onclick = () => pickLoc(null);
 $("loc-q").addEventListener("keydown", e => { if (e.key === "Enter") findLoc(); });
-seg("units","units"); seg("theme","theme"); seg("night","night");
+seg("units","units"); seg("theme","theme"); seg("night","night"); seg("pwin","pwin");
 $("goal").addEventListener("input", renderPreview);
 $("units").querySelectorAll("button").forEach(b => b.addEventListener("click", () => { $("goal-unit").textContent = state.units; }));
 function syncNightRow(){ $("nbri-row").style.display = state.night === "off" ? "none" : ""; }

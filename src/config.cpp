@@ -77,6 +77,7 @@ void configLoad() {
   cfg.yearGoal = prefs.getUInt("ygoal", 0);
   cfg.brightness = prefs.getUChar("bri", cfg.brightness);
   cfg.powerMask = prefs.getUShort("pmask", cfg.powerMask);
+  cfg.powerDays = prefs.getUShort("pwin", cfg.powerDays);
   cfg.lat = prefs.getFloat("lat", NAN);
   cfg.lon = prefs.getFloat("lon", NAN);
   cfg.place = prefs.getString("place", "");
@@ -118,6 +119,7 @@ void configSave() {
   prefs.putUInt("ygoal", cfg.yearGoal);
   prefs.putUChar("bri", cfg.brightness);
   prefs.putUShort("pmask", cfg.powerMask);
+  prefs.putUShort("pwin", cfg.powerDays);
   prefs.putString("pages", pagesToJson());
   prefs.putUChar("pgv", 3);
   prefs.putFloat("lat", cfg.lat);
@@ -151,6 +153,7 @@ void configToJson(JsonObject o) {
   JsonArray pw = o["power"].to<JsonArray>();
   for (int i = 0; i < N_POWER; i++)
     if (cfg.powerMask & (1 << i)) pw.add(POWER_LABELS[i]);
+  o["power_window"] = cfg.powerDays;  // days, 0 = calendar month
   o["dwell"] = cfg.dwell;
   o["refresh"] = cfg.refreshMin;
   o["units"] = cfg.miles ? "mi" : "km";
@@ -177,6 +180,10 @@ void configApplySettings(JsonObjectConst o) {
       if (i >= 0) m |= 1 << i;
     }
     if (m) cfg.powerMask = m;
+  }
+  if (o["power_window"].is<int>()) {
+    int d = o["power_window"];
+    cfg.powerDays = d <= 0 ? 0 : constrain(d, 7, 365);
   }
   if (o["dwell"].is<int>()) cfg.dwell = constrain(o["dwell"].as<int>(), 3, 600);
   if (o["refresh"].is<int>()) cfg.refreshMin = constrain(o["refresh"].as<int>(), 5, 720);

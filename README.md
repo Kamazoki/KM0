@@ -5,7 +5,7 @@ A small, quiet desk display for your Strava numbers, built on a LilyGO T-Display
 
 ![KM0 pages](guide/img/gallery.png)
 
-Today, this week, this month and this year (distance, moving time, sessions, climb, plus an optional yearly goal with a pace bar), best power this month, today's weather with sunrise and sunset, and a little arcade rider. New activities slide up as a card, and from sunset to sunrise the screen turns red and dims.
+Today, this week, this month and this year (distance, moving time, sessions, climb, plus an optional yearly goal with a pace bar), best power over the last 30 days (or 90, or the calendar month), today's weather with sunrise and sunset, and a little arcade rider. New activities slide up as a card, and from sunset to sunrise the screen turns red and dims.
 
 ## Get started
 

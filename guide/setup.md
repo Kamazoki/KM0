@@ -70,7 +70,7 @@ The status shows your name, and KM0 starts downloading this year's activities (a
 ## 6. Pages and display (steps 04 and 05)
 
 - **Pages**: the carousel, in order. Add, remove or reorder pages, and choose a sport for each one (all sports, cycling, running, swimming, walk & hike). The preview on the right shows what each page looks like.
-- **Power durations**: up to 6 of 5 s, 15 s, 30 s, 1, 2, 5, 10, 20, 30, 60 min (needs rides with a power meter).
+- **Power durations**: up to 6 of 5 s, 15 s, 30 s, 1, 2, 5, 10, 20, 30, 60 min (needs rides with a power meter), and **Best power over**: the last 30 days, the last 90 days, or this calendar month.
 - **Yearly goal** (optional): adds a pace bar to the year page. Leave it empty for none.
 - **Display**: seconds per page, refresh interval, km or miles, dark or light theme, brightness, night mode, upside-down mounting, time zone and the weather location (automatic, a searched city, or your current position).
 
@@ -103,9 +103,9 @@ Click **Save to display**. Done: you can close the page.
 | | | | |
 |:-:|:-:|:-:|:-:|
 | <img src="img/today.png" width="150"><br>Today | <img src="img/week.png" width="150"><br>This week | <img src="img/month.png" width="150"><br>This month | <img src="img/year.png" width="150"><br>This year (+ goal) |
-| <img src="img/power.png" width="150"><br>Best power this month | <img src="img/weather.png" width="150"><br>Weather today | <img src="img/arcade.png" width="150"><br>Arcade rider | |
+| <img src="img/power.png" width="150"><br>Best power | <img src="img/weather.png" width="150"><br>Weather today | <img src="img/arcade.png" width="150"><br>Arcade rider | |
 
-The orange bar under each title shows how much of the day, week, month or year has gone by. *Moving time* is the time in motion, as on Strava. Best power is computed by KM0 from your power-meter rides this month.
+The orange bar under each title shows how much of the day, week, month or year has gone by. *Moving time* is the time in motion, as on Strava. Best power is computed by KM0 from your power-meter rides over the last 30 days (or 90 days, or the calendar month: *Best power over* in the setup page). Rides without a power meter, like most e-bike commutes, don't count.
 
 ## Troubleshooting
 

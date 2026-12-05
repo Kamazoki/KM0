@@ -6,7 +6,7 @@
 #include <freertos/FreeRTOS.h>
 #include <freertos/semphr.h>
 
-#define FW_VERSION "1.1.0"
+#define FW_VERSION "1.2.0"
 
 // ---------- pages ----------
 enum Sport : uint8_t { SP_ALL = 0, SP_RIDE, SP_RUN, SP_SWIM, SP_WALK, SP_COUNT };
@@ -41,6 +41,7 @@ struct Config {
   uint32_t yearGoal = 0;          // yearly distance goal in display units (km or mi); 0 = none
   uint8_t brightness = 180;
   uint16_t powerMask = 0b1010101001;  // 5s 1m 5m 20m 60m
+  uint16_t powerDays = 30;  // best-power window: last N days (30 or 90), 0 = calendar month
   float lat = NAN, lon = NAN;  // weather location; NAN = automatic (IP based)
   String place;
 
